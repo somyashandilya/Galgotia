@@ -12,7 +12,7 @@ Last verified run: 18 Dec 2026, on a local PostgreSQL 16. "Verified" means a tes
 | API: authentication, forged and expired tokens, principal separation, idempotency, rate limits, uploads, signed URLs | `pnpm test:api` |
 | Slack handlers (home, modals, approvals, conversion, opportunity edit, duplicate refusal, unlinked users) against the real API with a recording stand-in for Slack | `apps/slack-app/tests` |
 | Worker: outbox delivery, retry and backoff, claim locking, deadline reminders, worker functions not callable by users | `apps/worker/tests` |
-| Both frontends in a real browser: EY journey from lead to student application, permission toggles, audit export, every screen for every role, wrong-principal tokens | `pnpm e2e` |
+| Both frontends in a real browser: EY journey from lead to student application, permission toggles, audit export, every screen for every role, wrong-principal tokens | `pnpm e2e` (18 tests) |
 | Lint, type checking (8 projects), production builds, secret scan | `pnpm lint`, `pnpm typecheck`, `pnpm -r build`, `pnpm secret-scan` |
 
 ## BLOCKED (implemented, not verified, needs credentials or accounts)

@@ -103,7 +103,7 @@ export async function buildApp(opts: { pool: pg.Pool; cfg: Config; storage?: Sto
 
   if (cfg.AUTH_DEV_LOGIN && cfg.NODE_ENV !== 'production') {
     // Local development only: stands in for Supabase Auth so the apps run without any hosted account.
-    app.post('/api/v1/dev/login', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (req) => {
+    app.post('/api/v1/dev/login', { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }, async (req) => {
       const { email } = ctx.parse(z.object({ email: z.string().email() }), req.body);
       const r = await asService(pool, async (c) => {
         const u = await c.query(`select id, 'staff' as kind from app.app_users where email = $1 and status = 'active'`, [email.toLowerCase()]);
