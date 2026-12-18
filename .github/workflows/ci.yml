@@ -24,6 +24,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test            # database, permission, API, Slack and worker tests
       - run: pnpm -r --if-present build
+      - run: DATABASE_URL=$DATABASE_URL_TEST scripts/verify-db.sh   # read-only RLS and grant checks
       - run: pnpm secret-scan
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e

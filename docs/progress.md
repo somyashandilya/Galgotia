@@ -15,6 +15,13 @@ Last verified run: 18 Dec 2026, on a local PostgreSQL 16. "Verified" means a tes
 | Both frontends in a real browser: EY journey from lead to student application, permission toggles, audit export, every screen for every role, wrong-principal tokens | `pnpm e2e` (18 tests) |
 | Lint, type checking (8 projects), production builds, secret scan | `pnpm lint`, `pnpm typecheck`, `pnpm -r build`, `pnpm secret-scan` |
 
+## Verified against a real external service
+
+| Item | Evidence |
+|------|----------|
+| GitHub private repository `namit-jpg/galgotias-placement` | Created, `main` pushed, remote HEAD equals local HEAD, 8 commits, 114 files at push time |
+| GitHub Actions `ci` workflow | Run completed with conclusion success (lint, typecheck, DB/API/Slack/worker tests, build, secret scan, Playwright E2E on a fresh Postgres 16 service) |
+
 ## BLOCKED (implemented, not verified, needs credentials or accounts)
 
 | Item | What is missing |
@@ -24,7 +31,6 @@ Last verified run: 18 Dec 2026, on a local PostgreSQL 16. "Verified" means a tes
 | Hosted database, migrations and RLS on Supabase | Connection string |
 | Slack app in galgotias1.slack.com (OAuth scopes, Block Kit rendering, Socket Mode and HTTP mode, DMs from the worker) | App created from `slack/manifest.*.yaml`, bot token, signing secret, app token, the nine staff Slack member emails matching the seeded or real staff emails |
 | Render deployment (`render.yaml`) and Vercel deployment (`vercel.json` in each app) | Account access |
-| GitHub Actions run | Repository |
 
 ## Not built
 
