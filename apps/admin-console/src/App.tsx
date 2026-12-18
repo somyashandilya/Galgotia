@@ -107,7 +107,7 @@ function LeadDetail({ id, me, api, onClose }: { id: string; me: Me; api: Api; on
       {l.decision?.reason && <div className="alert warn mb12"><div><b>{l.approval === 'rejected' ? 'Rejected' : 'Returned'} by {l.decision.decidedBy}:</b> {l.decision.reason}</div></div>}
       <p>{l.summary}</p>
       <dl className="kv mb12"><dt>Industry</dt><dd>{INDUSTRY_LABEL[l.company.industry] ?? ''}</dd><dt>Headquarters</dt><dd>{l.company.hqCity}</dd><dt>Source</dt><dd>{SOURCE_LABEL[l.source] ?? ''}</dd><dt>Submitted</dt><dd>{fmtDate(l.submittedAt)}</dd></dl>
-      <h4 className="mb8">Contacts</h4>{l.contacts.map((c: any) => <div key={c.id} className="small">{c.name}{c.title ? `, ${c.title}` : ''} · {c.email ?? <span className="muted">no email</span>} · {c.phone}</div>)}
+      <h4 className="mb8">Contacts</h4>{l.contacts.map((c: any) => <div key={c.id} className="small">{[c.name + (c.title ? `, ${c.title}` : ''), c.email, c.phone].filter(Boolean).join(' · ')}</div>)}
       {l.confirmation && <div className="alert ok mt12"><div><b>Participation confirmed {fmtDate(l.confirmation.confirmedOn)}</b> ({l.confirmation.mode}). {l.confirmation.details}</div></div>}
       {l.conversion === 'requested' && <div className="alert info mt12"><div><b>Conversion requested:</b> {l.conversionInfo.roles}, {l.conversionInfo.openings} openings. {l.conversionInfo.timeline}</div></div>}
       <h4 className="mt16 mb8">Approval trail</h4>{l.approvals.length === 0 ? <div className="muted small">No decisions yet.</div> : l.approvals.map((a: any) => <div className="small" key={a.id}>{fmtDateTime(a.at)} · {a.actor} · <b>{a.action}</b>{a.reason ? `: ${a.reason}` : ''}</div>)}

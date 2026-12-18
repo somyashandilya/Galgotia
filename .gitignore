@@ -11,3 +11,6 @@ test-results
 .vercel
 .DS_Store
 .pgdata
+test-results/
+playwright-report/
+dist/
