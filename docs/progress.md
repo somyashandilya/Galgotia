@@ -22,6 +22,10 @@ Last verified run: 18 Dec 2026, on a local PostgreSQL 16. "Verified" means a tes
 | GitHub private repository `namit-jpg/galgotias-placement` | Created, `main` pushed, remote HEAD equals local HEAD, 8 commits, 114 files at push time |
 | GitHub Actions `ci` workflow | Run completed with conclusion success (lint, typecheck, DB/API/Slack/worker tests, build, secret scan, Playwright E2E on a fresh Postgres 16 service) |
 
+## Access diagnosis (18 Dec 2026)
+
+Checked from the build session: no Supabase, Render or Vercel connector is installed; the Slack connector in the session belongs to a different workspace and must not be used for Galgotias; Claude in Chrome is not connected; `api.supabase.com`, `slack.com`, `api.render.com` and `api.vercel.com` are refused by the session network allowlist; no related credential variables are set. No route to these services exists from this session until one of those changes.
+
 ## BLOCKED (implemented, not verified, needs credentials or accounts)
 
 | Item | What is missing |
