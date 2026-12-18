@@ -1,0 +1,50 @@
+name: integration
+# Manual workflow. Runs on GitHub's network, so it can reach Supabase and Slack even when other environments cannot.
+# All credentials live in the GitHub environment named "integration" (Settings > Environments), never in the repository.
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Load synthetic seed data (only if the database has none)
+        type: choice
+        options: ["no", "yes"]
+        default: "no"
+      slack_check:
+        description: Run the read-only Slack check
+        type: choice
+        options: ["yes", "no"]
+        default: "yes"
+jobs:
+  supabase:
+    runs-on: ubuntu-latest
+    environment: integration
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      EXPECTED_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm target project
+        run: |
+          test -n "$DATABASE_URL" && test -n "$SUPABASE_URL" || { echo "BLOCKED: environment secrets missing"; exit 1; }
+          echo "target ref: $(echo "$SUPABASE_URL" | sed -E 's#https://([^.]+)\..*#\1#')"
+      - name: Migrate (idempotent, never drops)
+        run: scripts/migrate.sh
+      - name: Seed synthetic data
+        if: ${{ inputs.seed == 'yes' }}
+        run: SEED_CONFIRM=yes scripts/migrate.sh --seed
+      - name: Read-only security verification
+        run: scripts/verify-db.sh
+      - name: Private bucket and synthetic auth users
+        run: node scripts/supabase-setup.mjs
+  slack:
+    if: ${{ inputs.slack_check == 'yes' }}
+    runs-on: ubuntu-latest
+    environment: integration
+    env:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SLACK_APP_TOKEN: ${{ secrets.SLACK_APP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/slack-smoke.mjs
