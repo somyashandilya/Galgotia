@@ -224,5 +224,12 @@ describe('admin and rate limits', () => {
     expect(ok.status).toBe(200); expect(ok.body.role).toBe('coordinator');
     expect((await call(null, 'POST', '/api/v1/internal/slack/resolve-user', { slackUserId: 'U0TEST002', email: 'coordinator.a@placement-test.example' }, auth)).status).toBe(404);
     expect((await call('somya.sharma', 'POST', '/api/v1/internal/slack/resolve-user', { slackUserId: 'U0TEST003', email: 'x@y.example' })).status).toBe(403);
+    // The gateway (nil) identity works for resolve-user only, never for data routes, and never without a valid signature.
+    const NIL = '00000000-0000-0000-0000-000000000000';
+    const gw = { authorization: signServiceCredential(cfg.SLACK_SERVICE_SECRET!, NIL), 'x-acting-user': NIL };
+    expect((await call(null, 'POST', '/api/v1/internal/slack/resolve-user', { slackUserId: 'U0TEST004', email: 'coordinator.b@placement-test.example' }, gw)).status).toBe(200);
+    expect((await call(null, 'GET', '/api/v1/engagements', undefined, gw)).status).toBe(401);
+    expect((await call(null, 'GET', '/api/v1/me', undefined, gw)).status).toBe(401);
+    expect((await call(null, 'POST', '/api/v1/internal/slack/resolve-user', { slackUserId: 'U0TEST005', email: 'coordinator.d@placement-test.example' }, { authorization: 'Service 1.' + 'a'.repeat(64), 'x-acting-user': NIL })).status).toBe(401);
   });
 });

@@ -1,3 +1,7 @@
+-- PostgreSQL grants EXECUTE on every new function to PUBLIC. Turn that off for everything this role creates,
+-- so a function is callable by signed-in users only when a migration grants it explicitly.
+alter default privileges revoke execute on functions from public;
+
 create schema if not exists app;
 
 create type app.user_role as enum ('superadmin','manager','teamlead','coordinator');

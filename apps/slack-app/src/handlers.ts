@@ -1,0 +1,151 @@
+import type { App } from '@slack/bolt';
+import { PlacementApi, SlackApiError, friendly, type ActingApi } from './api.js';
+import * as V from './views.js';
+
+type Acting = { userId: string; api: ActingApi };
+export type Deps = { api: PlacementApi; now?: () => number };
+
+/** Resolves a Slack member to a placement staff user. The mapping is cached briefly. The role is never cached: the API reads it from the database each call. */
+export function makeIdentity(api: PlacementApi, now: () => number = Date.now) {
+  const cache = new Map<string, { userId: string; exp: number }>();
+  return async (client: any, slackUserId: string): Promise<Acting | null> => {
+    const hit = cache.get(slackUserId);
+    if (hit && hit.exp > now()) return { userId: hit.userId, api: api.as(hit.userId) };
+    const info = await client.users.info({ user: slackUserId });
+    const email = info?.user?.profile?.email as string | undefined;
+    if (!email || info?.user?.is_bot) return null;
+    try {
+      const r = await api.resolveUser(slackUserId, email);
+      cache.set(slackUserId, { userId: r.userId, exp: now() + 5 * 60_000 });
+      return { userId: r.userId, api: api.as(r.userId) };
+    } catch (e) { if (e instanceof SlackApiError && e.status === 404) return null; throw e; }
+  };
+}
+
+export async function loadHome(a: Acting): Promise<V.HomeData> {
+  const me = await a.api.get<V.Me>('/api/v1/me'); const p = me.permissions;
+  const [mine, approvals, conv, review, drafts] = await Promise.all([
+    a.api.get<{ items: V.LeadRow[] }>('/api/v1/engagements?limit=30'),
+    p.approveLead ? a.api.get<{ items: V.LeadRow[] }>('/api/v1/engagements/queues/pending-approval') : Promise.resolve({ items: [] as V.LeadRow[] }),
+    p.convertLead ? a.api.get<{ requested: V.LeadRow[]; confirmed: V.LeadRow[] }>('/api/v1/engagements/queues/conversions') : Promise.resolve({ requested: [], confirmed: [] }),
+    p.reviewOpportunity ? a.api.get<{ items: V.OppRow[] }>('/api/v1/opportunities?status=pending_review') : Promise.resolve({ items: [] as V.OppRow[] }),
+    p.convertLead ? a.api.get<{ items: V.OppRow[] }>('/api/v1/opportunities?status=draft') : Promise.resolve({ items: [] as V.OppRow[] }),
+  ]);
+  return { me, mine: mine.items, approvals: approvals.items, conversions: conv, review: review.items, drafts: drafts.items };
+}
+
+export function registerHandlers(app: App, deps: Deps) {
+  const identify = makeIdentity(deps.api, deps.now);
+  const unlinked = V.messageView('Not linked', 'Your Slack account is not linked to a Galgotias placement staff account. Ask a Super Admin to add you, then try again.');
+
+  async function publishHome(client: any, slackUserId: string) {
+    const a = await identify(client, slackUserId);
+    if (!a) return client.views.publish({ user_id: slackUserId, view: { type: 'home', blocks: [{ type: 'section', text: { type: 'mrkdwn', text: 'Your Slack account is not linked to a placement staff account. Ask a Super Admin to add you.' } }] } });
+    await client.views.publish({ user_id: slackUserId, view: V.homeView(await loadHome(a)) });
+  }
+  const fail = (client: any, trigger: string, e: unknown) => client.views.open({ trigger_id: trigger, view: V.messageView('Could not complete', friendly(e)) }).catch(() => undefined);
+
+  app.event('app_home_opened', async ({ event, client, logger }: any) => {
+    if (event.tab !== 'home') return;
+    try { await publishHome(client, event.user); } catch (e) { logger.error(e); }
+  });
+
+  /** Registers a button action that acts as the resolved user, then refreshes whichever surface it came from. */
+  const action = (id: string, fn: (c: { a: Acting; body: any; client: any; value: string }) => Promise<{ view?: any; closeToHome?: boolean } | void>) =>
+    app.action(id, async ({ ack, body, client, action: act }: any) => {
+      await ack();
+      try {
+        const a = await identify(client, body.user.id);
+        if (!a) return client.views.open({ trigger_id: body.trigger_id, view: unlinked });
+        const r = await fn({ a, body, client, value: act.value ?? act.selected_option?.value });
+        const inModal = body.container?.type === 'view' && body.view?.type === 'modal';
+        if (r?.view) return inModal ? client.views.push({ trigger_id: body.trigger_id, view: r.view }) : client.views.open({ trigger_id: body.trigger_id, view: r.view });
+        if (inModal && body.view?.callback_id === 'lead_detail_modal') {
+          const l = await a.api.get('/api/v1/engagements/' + body.view.private_metadata); const me = await a.api.get<V.Me>('/api/v1/me');
+          await client.views.update({ view_id: body.view.id, view: { ...V.leadDetailView(l, me), private_metadata: body.view.private_metadata } });
+        }
+        await publishHome(client, body.user.id);
+      } catch (e) { await fail(client, body.trigger_id, e); }
+    });
+
+  const openLead = async (a: Acting, id: string) => { const [l, me] = await Promise.all([a.api.get('/api/v1/engagements/' + id), a.api.get<V.Me>('/api/v1/me')]); return { ...V.leadDetailView(l, me), private_metadata: id }; };
+  const openOpp = async (a: Acting, id: string) => { const [o, me] = await Promise.all([a.api.get('/api/v1/opportunities/' + id), a.api.get<V.Me>('/api/v1/me')]); return V.oppDetailView(o, me); };
+
+  action('home_refresh', async () => undefined);
+  action('lead_create', async ({ a }) => ({ view: V.createLeadView(await a.api.get('/api/v1/lookups')) }));
+  action('lead_open', async ({ a, value }) => ({ view: await openLead(a, value) }));
+  action('lead_approve', async ({ a, value }) => { await a.api.post(`/api/v1/engagements/${value}/approve`, {}, `slack-approve-${value}-${Date.now() / 60000 | 0}`); });
+  action('lead_return', async ({ value }) => ({ view: V.reasonView('return', value) }));
+  action('lead_reject', async ({ value }) => ({ view: V.reasonView('reject', value) }));
+  action('lead_submit', async ({ a, value }) => { await a.api.post(`/api/v1/engagements/${value}/submit`); });
+  action('lead_confirm', async ({ value }) => ({ view: V.confirmView(value) }));
+  action('lead_request_conv', async ({ value }) => ({ view: V.conversionView(value) }));
+  action('lead_note', async ({ value }) => ({ view: V.noteView(value) }));
+  action('lead_convert', async ({ a, value }) => { const o = await a.api.post<{ id: string }>(`/api/v1/engagements/${value}/convert`, {}); return { view: await openOpp(a, o.id) }; });
+  action('opp_open', async ({ a, value }) => ({ view: await openOpp(a, value) }));
+  action('opp_edit', async ({ a, value }) => { const [o, lk] = await Promise.all([a.api.get('/api/v1/opportunities/' + value), a.api.get('/api/v1/lookups')]); return { view: V.oppEditView(o, lk) }; });
+  action('opp_submit', async ({ a, value }) => { await a.api.post(`/api/v1/opportunities/${value}/submit`); });
+  action('opp_approve', async ({ a, value }) => { await a.api.post(`/api/v1/opportunities/${value}/review`, { action: 'approve' }); });
+  action('opp_return', async ({ value }) => ({ view: V.oppReturnView(value) }));
+
+  // ----- company typeahead. The API applies the same rules as the Admin Console.
+  app.options('company_search', async ({ options, body, client, ack }: any) => {
+    try {
+      const a = await identify(client, body.user.id); if (!a) return ack({ options: [] });
+      const r = await a.api.get<{ options: any[] }>(`/api/v1/internal/slack/options/companies?query=${encodeURIComponent(String(options.value ?? '').slice(0, 100))}`);
+      return ack({ options: r.options.slice(0, 100) });
+    } catch { return ack({ options: [] }); }
+  });
+
+  // ----- modal submissions
+  const submit = (callback: string, fn: (c: { a: Acting; view: any; values: any; meta: any; client: any; user: string }) => Promise<Record<string, string> | void>) =>
+    app.view(callback, async ({ ack, view, body, client }: any) => {
+      const a = await identify(client, body.user.id);
+      if (!a) return ack({ response_action: 'errors', errors: { [view.blocks.find((b: any) => b.type === 'input')?.block_id ?? 'x']: 'Your Slack account is not linked to a placement staff account.' } });
+      const first = view.blocks.find((b: any) => b.type === 'input')?.block_id as string;
+      try {
+        const errors = await fn({ a, view, values: view.state.values, meta: view.private_metadata ? JSON.parse(view.private_metadata) : {}, client, user: body.user.id });
+        if (errors && Object.keys(errors).length) return ack({ response_action: 'errors', errors });
+        await ack(); await publishHome(client, body.user.id);
+      } catch (e) { return ack({ response_action: 'errors', errors: { [first]: friendly(e) } }); }
+    });
+
+  submit('lead_create_modal', async ({ a, values }) => {
+    const p = V.parseCreateLead(values); if (Object.keys(p.errors).length) return p.errors;
+    if (!p.body.contact?.name) return { contact_name: 'Enter the recruiter name.' };
+    const dup = await a.api.post<{ exists: boolean; mine: boolean }>('/api/v1/companies/duplicate-check', { companyName: p.companyName, departmentId: p.body.departmentId });
+    if (dup.exists) return { [values.company_pick?.v?.selected_option ? 'company_pick' : 'company_new']: dup.mine ? 'You already have a lead for this company and department.' : 'This company already has an active lead for this department. Speak to your Team Lead.' };
+    const created = await a.api.post<{ id: string }>('/api/v1/engagements', p.body);
+    if (p.submit) await a.api.post(`/api/v1/engagements/${created.id}/submit`);
+  });
+  submit('lead_reason_modal', async ({ a, values, meta }) => {
+    const reason = String(values.reason.v.value ?? '').trim(); if (!reason) return { reason: 'A reason is required.' };
+    await a.api.post(`/api/v1/engagements/${meta.id}/${meta.action}`, { reason });
+  });
+  submit('lead_confirm_modal', async ({ a, values, meta }) => {
+    const date = values.date.v.selected_date; if (!date) return { date: 'Choose a date.' };
+    await a.api.post(`/api/v1/engagements/${meta.id}/confirmation`, { confirmedOn: date, mode: values.mode?.v?.selected_option?.value, details: String(values.details.v.value ?? '').trim() });
+  });
+  submit('lead_conv_modal', async ({ a, values, meta }) => {
+    const n = Number(values.openings.v.value); if (!Number.isInteger(n) || n < 1) return { openings: 'Enter a whole number of openings.' };
+    await a.api.post(`/api/v1/engagements/${meta.id}/conversion-request`, { roles: String(values.roles.v.value ?? '').trim(), openings: n, timeline: String(values.timeline?.v?.value ?? '').trim() || undefined, note: String(values.note?.v?.value ?? '').trim() || undefined });
+  });
+  submit('lead_note_modal', async ({ a, values, meta }) => { await a.api.post(`/api/v1/engagements/${meta.id}/notes`, { body: String(values.body.v.value ?? '').trim() }); });
+  submit('opp_edit_modal', async ({ a, values, meta }) => {
+    const p = V.parseOppEdit(values);
+    if (p.deadline && p.deadline < new Date().toISOString().slice(0, 10)) return { deadline: 'The deadline cannot be in the past.' };
+    await a.api.patch(`/api/v1/opportunities/${meta.id}`, { ...p, version: meta.version });
+  });
+  submit('opp_return_modal', async ({ a, values, meta }) => {
+    const note = String(values.note.v.value ?? '').trim(); if (!note) return { note: 'A note is required.' };
+    await a.api.post(`/api/v1/opportunities/${meta.id}/review`, { action: 'return', note });
+  });
+
+  app.command('/placement', async ({ command, ack, client, respond }: any) => {
+    await ack();
+    const a = await identify(client, command.user_id);
+    if (!a) return respond({ response_type: 'ephemeral', text: 'Your Slack account is not linked to a placement staff account.' });
+    if (command.text.trim().toLowerCase() === 'lead') return client.views.open({ trigger_id: command.trigger_id, view: V.createLeadView(await a.api.get('/api/v1/lookups')) });
+    return respond({ response_type: 'ephemeral', text: 'Open the *Galgotias Placement* app and use its Home tab. `/placement lead` opens the lead form.' });
+  });
+}

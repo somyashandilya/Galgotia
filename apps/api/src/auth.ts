@@ -39,6 +39,8 @@ function verifyService(header: string, actingUser: string, secret: string): bool
   return got.length === expect.length && timingSafeEqual(got, expect);
 }
 
+export const NIL_USER = '00000000-0000-0000-0000-000000000000';
+
 /** Resolves the caller into a staff or student principal. Role and permissions are never taken from the token. */
 export async function resolvePrincipal(req: FastifyRequest, pool: pg.Pool, cfg: Config): Promise<Principal> {
   const h = req.headers.authorization ?? '';
@@ -52,6 +54,11 @@ export async function resolvePrincipal(req: FastifyRequest, pool: pg.Pool, cfg: 
       throw new AppError('UNAUTHENTICATED');
     }
     sub = acting; staffOnly = true;
+    // The Slack gateway has no user id before a Slack member is linked. It may use the nil id on this one path only.
+    if (acting === NIL_USER) {
+      if (req.url.split('?')[0] !== '/api/v1/internal/slack/resolve-user') throw new AppError('UNAUTHENTICATED');
+      return { kind: 'staff', id: NIL_USER, requestId: String(req.id) };
+    }
   } else {
     throw new AppError('UNAUTHENTICATED');
   }
