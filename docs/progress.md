@@ -26,6 +26,10 @@ Last verified run: 18 Dec 2026, on a local PostgreSQL 16. "Verified" means a tes
 
 Checked from the build session: no Supabase, Render or Vercel connector is installed; the Slack connector in the session belongs to a different workspace and must not be used for Galgotias; Claude in Chrome is not connected; `api.supabase.com`, `slack.com`, `api.render.com` and `api.vercel.com` are refused by the session network allowlist; no related credential variables are set. No route to these services exists from this session until one of those changes.
 
+## Route that works without a browser or sandbox network access
+
+The manual `integration` workflow runs on GitHub's network. It migrates, verifies, creates the private bucket and synthetic auth users, and checks the Slack tokens. First dispatch on 18 Dec 2026 ran and failed at the first step with the message that environment secrets are missing (expected, so the guard works). It has never run against Supabase or Slack, so both stay BLOCKED. `supabase-setup.mjs` was exercised only against a local mock of the Supabase endpoints.
+
 ## BLOCKED (implemented, not verified, needs credentials or accounts)
 
 | Item | What is missing |
