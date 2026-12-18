@@ -5,10 +5,11 @@ services:
     name: gu-placement-api
     runtime: node
     plan: starter
-    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
     startCommand: pnpm --filter @gu/api start
     healthCheckPath: /healthz
     envVars:
+      - { key: NODE_VERSION, value: "22" }
       - { key: NODE_ENV, value: production }
       - { key: AUTH_DEV_LOGIN, value: "false" }
       - { key: STORAGE_DRIVER, value: supabase }
@@ -24,10 +25,11 @@ services:
     name: gu-placement-slack
     runtime: node
     plan: starter
-    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
     startCommand: pnpm --filter @gu/slack-app start
     healthCheckPath: /healthz
     envVars:
+      - { key: NODE_VERSION, value: "22" }
       - { key: SLACK_WORKSPACE_URL, value: "https://galgotias1.slack.com/" }
       - { key: API_URL, sync: false }
       - { key: SLACK_BOT_TOKEN, sync: false }
@@ -37,8 +39,9 @@ services:
     name: gu-placement-worker
     runtime: node
     plan: starter
-    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false
     startCommand: pnpm --filter @gu/worker start
     envVars:
+      - { key: NODE_VERSION, value: "22" }
       - { key: DATABASE_URL, sync: false }
       - { key: SLACK_BOT_TOKEN, sync: false }

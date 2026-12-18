@@ -30,6 +30,12 @@ Checked from the build session: no Supabase, Render or Vercel connector is insta
 
 The manual `integration` workflow runs on GitHub's network. It migrates, verifies, creates the private bucket and synthetic auth users, and checks the Slack tokens. First dispatch on 18 Dec 2026 ran and failed at the first step with the message that environment secrets are missing (expected, so the guard works). It has never run against Supabase or Slack, so both stay BLOCKED. `supabase-setup.mjs` was exercised only against a local mock of the Supabase endpoints.
 
+## Integration workflow runs (18 Dec 2026)
+
+Runs against the `integration` environment on GitHub: every run failed at the presence check. A names-only diagnostic shows the job sees `github_token` only: no secrets and no variables are visible in `namit-jpg/galgotias-placement` or its `integration` environment. Nothing reached Supabase or Slack, so neither is verified.
+
+Render prep: the Blueprint now installs dev dependencies (`--prod=false`, because `tsx` is a root devDependency and `NODE_ENV=production` would have skipped it) and pins Node 22.
+
 ## BLOCKED (implemented, not verified, needs credentials or accounts)
 
 | Item | What is missing |
