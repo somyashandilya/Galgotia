@@ -1,0 +1,39 @@
+# Hosted manifest (HTTP mode). Replace the placeholder host with the Render URL of the Slack app service. Create the app in the Galgotias University workspace (galgotias1.slack.com) with
+# "Create New App > From a manifest", then install it and copy the bot token and an app-level token (connections:write).
+display_information:
+  name: Galgotias Placement
+  description: Placement team workspace for leads, approvals and opportunities
+  background_color: "#0B1F4B"
+features:
+  app_home:
+    home_tab_enabled: true
+    messages_tab_enabled: false
+    messages_tab_read_only_enabled: true
+  bot_user:
+    display_name: Galgotias Placement
+    always_online: true
+  slash_commands:
+    - command: /placement
+      description: Open the placement app or the lead form
+      usage_hint: "[lead]"
+      url: https://REPLACE-WITH-RENDER-SLACK-APP-URL/slack/events
+      should_escape: false
+oauth_config:
+  scopes:
+    bot:
+      - chat:write
+      - commands
+      - users:read
+      - users:read.email
+settings:
+  event_subscriptions:
+    request_url: https://REPLACE-WITH-RENDER-SLACK-APP-URL/slack/events
+    bot_events:
+      - app_home_opened
+  interactivity:
+    is_enabled: true
+    request_url: https://REPLACE-WITH-RENDER-SLACK-APP-URL/slack/events
+    message_menu_options_url: https://REPLACE-WITH-RENDER-SLACK-APP-URL/slack/events
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

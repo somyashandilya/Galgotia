@@ -14,3 +14,4 @@ test-results
 test-results/
 playwright-report/
 dist/
+e2e/screens/

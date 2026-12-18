@@ -4,12 +4,12 @@ import { buildApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { signDevToken, signServiceCredential } from '../src/auth';
 import { resetDb } from '../../../packages/db/tests/helpers';
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
+import { randomBytes } from 'node:crypto'; import os from 'node:os'; import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 
 const URL_ = process.env.DATABASE_URL_TEST ?? 'postgresql://postgres@127.0.0.1:54329/gu_test';
-const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: URL_, JWT_SECRET: 'test-secret-test-secret-test-secret-0123', AUTH_DEV_LOGIN: 'true',
-  SLACK_SERVICE_SECRET: 'slack-secret-slack-secret-slack-secret-01', STORAGE_DRIVER: 'local', STORAGE_LOCAL_DIR: path.join(os.tmpdir(), 'gu-test-storage'), PUBLIC_API_URL: 'http://api.test' } as any);
+const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: URL_, JWT_SECRET: randomBytes(32).toString('hex'), AUTH_DEV_LOGIN: 'true',
+  SLACK_SERVICE_SECRET: randomBytes(32).toString('hex'), STORAGE_DRIVER: 'local', STORAGE_LOCAL_DIR: path.join(os.tmpdir(), 'gu-test-storage'), PUBLIC_API_URL: 'http://api.test' } as any);
 const pool = createPool(URL_, 5);
 let app: FastifyInstance;
 const ids: Record<string, string> = {};
@@ -191,7 +191,7 @@ describe('documents', () => {
     expect(url.json().expiresInSeconds).toBe(60);
     const u = new URL(url.json().url);
     expect((await app.inject({ method: 'GET', url: u.pathname + u.search })).statusCode).toBe(200);
-    expect((await app.inject({ method: 'GET', url: u.pathname + u.search.replace(/sig=./, 'sig=0') })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'GET', url: u.pathname + u.search.replace(/sig=(.)/, (_m, c) => `sig=${c === '0' ? '1' : '0'}`) })).statusCode).toBe(403);
     expect((await call('aditya.singh', 'GET', `/api/v1/student/documents/${up.json().id}/url`)).status).toBe(404);
   });
 });

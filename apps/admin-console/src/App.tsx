@@ -45,7 +45,7 @@ export function App() {
       <main className="ad-main"><div className="ad-in"><Page id={cur} me={m} api={api} go={setPage} /></div></main></div></div>;
 }
 
-function Page({ id, me, api, go }: { id: string; me: Me; api: Api; go(p: string): void }) {
+function Page({ id, me, api }: { id: string; me: Me; api: Api; go(p: string): void }) {
   switch (id) {
     case 'overview': return <Overview me={me} api={api} />;
     case 'leads': return <Leads me={me} api={api} />;
@@ -227,7 +227,7 @@ function Users({ api }: { api: Api }) {
 }
 function UserEdit({ u, teams, api, onClose }: { u: any; teams: any[]; api: Api; onClose(): void }) {
   const t = useToast(); const [f, setF] = useState({ fullName: u.fullName ?? '', email: u.email ?? '', role: u.role ?? 'coordinator', teamId: u.teamId ?? '', title: u.title ?? '' });
-  const save = async () => { try { const body = { ...f, teamId: ['manager', 'superadmin'].includes(f.role) ? null : f.teamId || null }; u.id ? await api.patch(`/api/v1/admin/users/${u.id}`, body) : await api.post('/api/v1/admin/users', body); t.ok('User saved'); onClose(); } catch (e) { t.fail(e); } };
+  const save = async () => { try { const body = { ...f, teamId: ['manager', 'superadmin'].includes(f.role) ? null : f.teamId || null }; if (u.id) await api.patch(`/api/v1/admin/users/${u.id}`, body); else await api.post('/api/v1/admin/users', body); t.ok('User saved'); onClose(); } catch (e) { t.fail(e); } };
   return <Modal title={u.id ? 'Edit user' : 'Add user'} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancel</button><button className="btn primary" onClick={save}>Save</button></>}>
     <Field label="Full name"><input className="input" aria-label="Full name" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} /></Field>
     <Field label="Email"><input className="input" aria-label="Email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>

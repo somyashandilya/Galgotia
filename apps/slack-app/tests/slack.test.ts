@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import os from 'node:os'; import path from 'node:path';
+import { randomBytes } from 'node:crypto'; import os from 'node:os'; import path from 'node:path';
 import { createPool } from '../../../packages/db/src/index';
 import { buildApp } from '../../api/src/app';
 import { loadConfig } from '../../api/src/config';
@@ -9,8 +9,8 @@ import { registerHandlers } from '../src/handlers';
 import * as V from '../src/views';
 
 const URL_ = process.env.DATABASE_URL_TEST ?? 'postgresql://postgres@127.0.0.1:54329/gu_test';
-const SECRET = 'slack-secret-slack-secret-slack-secret-01';
-const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: URL_, JWT_SECRET: 'test-secret-test-secret-test-secret-0123', AUTH_DEV_LOGIN: 'true', SLACK_SERVICE_SECRET: SECRET, STORAGE_DRIVER: 'local', STORAGE_LOCAL_DIR: path.join(os.tmpdir(), 'gu-slack-storage') } as any);
+const SECRET = randomBytes(32).toString('hex');
+const cfg = loadConfig({ NODE_ENV: 'test', DATABASE_URL: URL_, JWT_SECRET: randomBytes(32).toString('hex'), AUTH_DEV_LOGIN: 'true', SLACK_SERVICE_SECRET: SECRET, STORAGE_DRIVER: 'local', STORAGE_LOCAL_DIR: path.join(os.tmpdir(), 'gu-slack-storage') } as any);
 const pool = createPool(URL_, 5);
 let server: Awaited<ReturnType<typeof buildApp>>; let api: PlacementApi;
 

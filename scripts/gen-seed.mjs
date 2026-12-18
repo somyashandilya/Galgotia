@@ -1,7 +1,8 @@
 // Regenerates packages/db/seed/0100_seed.sql from the approved wireframe seed (docs/wireframe-prototype/js/data.js).
 // All people, companies and contacts are fictional. Emails use the non-routable domain placement-test.example.
-import fs from 'node:fs'; import vm from 'node:vm'; import path from 'node:path';
-const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+import fs from 'node:fs'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const win = {}; vm.runInNewContext(fs.readFileSync(path.join(root, 'docs/wireframe-prototype/js/data.js'), 'utf8'), { window: win });
 const D = win.GU.seed(); const DOMAIN = 'placement-test.example';
 const q = (v) => v === null || v === undefined || v === '' ? 'null' : "'" + String(v).replace(/'/g, "''") + "'";
@@ -14,7 +15,6 @@ const stat = { 'Identified': 'identified', 'Contacted': 'contacted', 'In Discuss
 const act = { Call: 'call', Email: 'email', Meeting: 'meeting', Message: 'message', Other: 'other', System: 'system' };
 const emp = { 'Full-time': 'full_time', 'Internship': 'internship', 'Internship with PPO': 'internship_ppo' };
 const mode = { Onsite: 'onsite', Online: 'online' };
-const deptCode = { law: 'LAW', mba: 'MBA', tech: 'TEC' };
 const relDeadline = { 'OPP-101': 12, 'OPP-102': 18, 'OPP-103': 21, 'OPP-104': 28 };
 const relDrive = { 'DRV-1': 25, 'DRV-2': 32, 'DRV-3': 40 };
 const o = [];
@@ -38,7 +38,7 @@ for (const l of D.leads) {
   const c = l.conv || { state: 'none' };
   o.push(`insert into app.engagements(id,code,company_id,department_id,academic_year,owner_id,source,summary,approval,status,submitted_at,decided_by,decided_at,decision_reason,created_at,conv_requested_at,conv_roles,conv_openings,conv_timeline,conv_note,converted_at,converted_by) values (${id(l.id)},${q(l.id)},${id('co:' + l.company)},${id(l.dept)},'2026-27',${id(l.ownerId)},${q(src[l.source])},${q(l.summary)},${q(appr[l.approval])},${q(stat[l.status])},${q(l.submittedAt || l.createdAt)},${l.decision ? id(l.decision.by) : 'null'},${q(l.decision && l.decision.at)},${q(l.decision && l.decision.reason)},${q(l.createdAt)},${q(c.requestedAt)},${q(c.roles)},${c.openings ? Number(c.openings) : 'null'},${q(c.timeline)},${q(c.note)},${q(c.convertedAt)},${c.convertedBy ? id(c.convertedBy) : 'null'});`);
   l.contacts.forEach((k, i) => o.push(`insert into app.engagement_contacts(id,engagement_id,name,title,email,phone,is_primary,created_by) values (${id(l.id + ':' + k.id)},${id(l.id)},${q(k.name)},${q(k.title)},${q(fixEmail(k.email))},${q(k.phone)},${i === 0},${id(l.ownerId)});`));
-  l.activities.forEach((a, i) => o.push(`insert into app.engagement_activities(engagement_id,type,actor_id,occurred_at,text) values (${id(l.id)},${q(act[a.type])},${a.type === 'System' ? 'null' : id(a.by)},${q(a.at)},${q(a.text)});`));
+  l.activities.forEach((a) => o.push(`insert into app.engagement_activities(engagement_id,type,actor_id,occurred_at,text) values (${id(l.id)},${q(act[a.type])},${a.type === 'System' ? 'null' : id(a.by)},${q(a.at)},${q(a.text)});`));
   l.notes.forEach(n => o.push(`insert into app.engagement_notes(engagement_id,author_id,body,created_at) values (${id(l.id)},${id(n.by)},${q(n.text)},${q(n.at)});`));
   l.outcomes.forEach(x => o.push(`insert into app.engagement_outcomes(engagement_id,recorded_by,recorded_on,text) values (${id(l.id)},${id(l.ownerId)},${q(x.at)},${q(x.text)});`));
   if (l.confirmation) o.push(`insert into app.engagement_confirmations(engagement_id,confirmed_on,contact_id,mode,details,recorded_by) values (${id(l.id)},${q(l.confirmation.date)},${id(l.id + ':' + l.confirmation.contactId)},${q(l.confirmation.mode)},${q(l.confirmation.text)},${id(l.ownerId)});`);
@@ -46,7 +46,6 @@ for (const l of D.leads) {
   if (l.decision) { const a = l.approval === 'Approved' ? 'approve' : l.approval === 'Returned' ? 'return' : 'reject';
     o.push(`insert into app.engagement_approvals(engagement_id,action,actor_id,reason,at) values (${id(l.id)},${q(a)},${id(l.decision.by)},${q(l.decision.reason)},${q(l.decision.at)});`); }
 }
-const dirOf = (n) => D.departments.find(d => d.id === n);
 for (const p of D.opportunities) {
   const c = p.criteria; const pub = p.status === 'Published';
   o.push(`insert into app.opportunities(id,code,engagement_id,company_id,department_id,title,employment_type,jd,location,compensation_label,openings,deadline,status,created_by,submitted_at,reviewed_by,reviewed_at,published_at,review_note) values (${id(p.id)},${q(p.id)},${id(p.leadId)},${id('co:' + p.company)},${id(p.dept)},${q(p.title)},${q(emp[p.type])},${q(p.jd)},${q(p.location)},${q(p.ctc)},${p.openings},app.today_ist()+${relDeadline[p.id]},${q(pub ? 'published' : 'pending_review')},${id(p.createdBy)},${q(p.submittedAt)},${p.reviewedBy ? id(p.reviewedBy) : 'null'},${q(p.reviewedAt)},${pub ? q(p.reviewedAt) : 'null'},${q(p.reviewNote)});`);
@@ -60,7 +59,6 @@ for (const p of D.opportunities) {
 for (const l of D.leads) if (l.conv && l.conv.oppId) o.push(`update app.engagements set conversion='converted', opportunity_id=${id(l.conv.oppId)} where id=${id(l.id)};`);
 for (const l of D.leads) if (l.conv && l.conv.state === 'requested') o.push(`update app.engagements set conversion='requested' where id=${id(l.id)};`);
 for (const s of D.students) {
-  const dept = D.departments.find(d => d.id === s.dept);
   o.push(`insert into app.students(id,university_id,full_name,email,phone,department_id,course_id,graduation_year,cgpa,class10_pct,class12_pct,active_backlogs,historical_backlogs) values (${id(s.id)},${q(s.id)},${q(s.name)},${q(fixEmail(s.email))},${q(s.phone)},${id(s.dept)},${id(s.dept + ':' + s.course)},${s.gradYear},${s.cgpa},${s.class10},${s.class12},${s.backlogs},${s.histBacklogs});`);
   s.skills.forEach(k => o.push(`insert into app.student_skills values (${id(s.id)},${q(k)});`));
   if (s.resume) o.push(`insert into app.student_documents(id,student_id,doc_type,storage_path,file_name,mime_type,size_bytes) values (${id('doc:' + s.id)},${id(s.id)},'resume',${q('{student}/resume/seed.pdf').replace('{student}', "' || " + id(s.id) + " || '")},${q(s.resume)},'application/pdf',48213);`);

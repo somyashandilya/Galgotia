@@ -1,0 +1,44 @@
+# Render Blueprint. BLOCKED until the Render account is connected and the secrets below are entered in the dashboard.
+# Secrets use sync: false, so their values are never stored in this file or in Git.
+services:
+  - type: web
+    name: gu-placement-api
+    runtime: node
+    plan: starter
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm --filter @gu/api start
+    healthCheckPath: /healthz
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: AUTH_DEV_LOGIN, value: "false" }
+      - { key: STORAGE_DRIVER, value: supabase }
+      - { key: DATABASE_URL, sync: false }
+      - { key: JWKS_URL, sync: false }
+      - { key: JWT_SECRET, sync: false }
+      - { key: SLACK_SERVICE_SECRET, sync: false }
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_SERVICE_ROLE_KEY, sync: false }
+      - { key: CORS_ORIGINS, sync: false }
+      - { key: PUBLIC_API_URL, sync: false }
+  - type: web
+    name: gu-placement-slack
+    runtime: node
+    plan: starter
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm --filter @gu/slack-app start
+    healthCheckPath: /healthz
+    envVars:
+      - { key: SLACK_WORKSPACE_URL, value: "https://galgotias1.slack.com/" }
+      - { key: API_URL, sync: false }
+      - { key: SLACK_BOT_TOKEN, sync: false }
+      - { key: SLACK_SIGNING_SECRET, sync: false }
+      - { key: SLACK_SERVICE_SECRET, sync: false }
+  - type: worker
+    name: gu-placement-worker
+    runtime: node
+    plan: starter
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm --filter @gu/worker start
+    envVars:
+      - { key: DATABASE_URL, sync: false }
+      - { key: SLACK_BOT_TOKEN, sync: false }

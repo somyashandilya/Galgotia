@@ -72,7 +72,7 @@ export const Avatar = ({ name, size }: { name: string; size?: 'lg' }) => {
 };
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]): { data: T | null; error: unknown; loading: boolean; reload(): void } {
   const [s, set] = useState<{ data: T | null; error: unknown; loading: boolean }>({ data: null, error: null, loading: true }); const [tick, setTick] = useState(0);
-  useEffect(() => { let on = true; set((x) => ({ ...x, loading: true })); fn().then((d) => on && set({ data: d, error: null, loading: false }), (e) => on && set({ data: null, error: e, loading: false })); return () => { on = false; }; }, [...deps, tick]); // eslint-disable-line
+  useEffect(() => { let on = true; set((x) => ({ ...x, loading: true })); fn().then((d) => on && set({ data: d, error: null, loading: false }), (e) => on && set({ data: null, error: e, loading: false })); return () => { on = false; }; }, [...deps, tick]);
   return { ...s, reload: () => setTick((t) => t + 1) };
 }
 export const Loading = () => <div className="muted small" role="status">Loading…</div>;

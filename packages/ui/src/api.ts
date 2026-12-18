@@ -6,7 +6,7 @@ export type Env = { apiUrl: string; authMode: 'dev' | 'supabase'; supabaseUrl?: 
 const KEY = 'gu.token';
 export const tokenStore = {
   get: () => { try { return sessionStorage.getItem(KEY); } catch { return null; } },
-  set: (t: string | null) => { try { t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY); } catch { /* ignore */ } },
+  set: (t: string | null) => { try { if (t) sessionStorage.setItem(KEY, t); else sessionStorage.removeItem(KEY); } catch { /* ignore */ } },
 };
 
 export function createApi(env: Env, getToken: () => string | null | Promise<string | null> = tokenStore.get) {

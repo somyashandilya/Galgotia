@@ -1,0 +1,42 @@
+# Build progress
+
+Last verified run: 18 Dec 2026, on a local PostgreSQL 16. "Verified" means a test in this repository exercises it and passes. Hosted pieces could not be exercised from the build sandbox and are marked BLOCKED.
+
+## Verified locally
+
+| Area | Evidence |
+|------|----------|
+| Database schema, migrations 0001 to 0013, seed (9 staff, 2 teams, 3 departments, 11 leads, 4 opportunities, 14 students) | `pnpm test:db` |
+| Row visibility per role, private leads, team scope, no write grants, no PUBLIC or anon function access | `visibility.test.ts`, `grants.test.ts` |
+| Lead, approval, conversion, opportunity, publication and application workflows, EY Law and EY MBA independence | `workflow.test.ts`, `admin.test.ts` |
+| API: authentication, forged and expired tokens, principal separation, idempotency, rate limits, uploads, signed URLs | `pnpm test:api` |
+| Slack handlers (home, modals, approvals, conversion, opportunity edit, duplicate refusal, unlinked users) against the real API with a recording stand-in for Slack | `apps/slack-app/tests` |
+| Worker: outbox delivery, retry and backoff, claim locking, deadline reminders, worker functions not callable by users | `apps/worker/tests` |
+| Both frontends in a real browser: EY journey from lead to student application, permission toggles, audit export, every screen for every role, wrong-principal tokens | `pnpm e2e` |
+| Lint, type checking (8 projects), production builds, secret scan | `pnpm lint`, `pnpm typecheck`, `pnpm -r build`, `pnpm secret-scan` |
+
+## BLOCKED (implemented, not verified, needs credentials or accounts)
+
+| Item | What is missing |
+|------|-----------------|
+| Supabase Auth sign-in and JWKS verification | Supabase project, URL, anon key, JWKS URL |
+| Supabase Storage driver | Service-role key and bucket |
+| Hosted database, migrations and RLS on Supabase | Connection string |
+| Slack app in galgotias1.slack.com (OAuth scopes, Block Kit rendering, Socket Mode and HTTP mode, DMs from the worker) | App created from `slack/manifest.*.yaml`, bot token, signing secret, app token, the nine staff Slack member emails matching the seeded or real staff emails |
+| Render deployment (`render.yaml`) and Vercel deployment (`vercel.json` in each app) | Account access |
+| GitHub Actions run | Repository |
+
+## Not built
+
+- OpenAPI document (routes are validated by zod schemas in `packages/contracts`).
+- A staff notifications screen in the Admin Console (notifications are delivered in Slack and stored in the database).
+- University SSO (a placeholder entry is returned by `/api/v1/auth/providers`).
+- Load testing and a formal accessibility audit. Controls are labelled and keyboard reachable, but this has not been audited.
+
+## Running locally
+
+1. `pnpm install`
+2. Start PostgreSQL 16, copy `.env.example` to `.env`, set `DATABASE_URL`, then `pnpm db:reset`.
+3. API: `pnpm --filter @gu/api start` with `AUTH_DEV_LOGIN=true` and a random `JWT_SECRET`.
+4. Frontends: `pnpm --filter @gu/student-portal dev` (5173) and `pnpm --filter @gu/admin-console dev` (5174).
+5. Tests: `pnpm test`, then `pnpm e2e`.

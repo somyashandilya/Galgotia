@@ -170,6 +170,9 @@ importers:
       '@types/react-dom':
         specifier: ^18.3.1
         version: 18.3.7(@types/react@18.3.33)
+      vite:
+        specifier: ^5.4.11
+        version: 5.4.21(@types/node@22.20.8)
 
 packages:
 
