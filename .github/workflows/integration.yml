@@ -22,13 +22,20 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-      EXPECTED_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      EXPECTED_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'tczwnlyuvofuyrcgmdfr' }}
     steps:
       - uses: actions/checkout@v4
-      - name: Confirm target project
+      - name: Confirm secrets are present and target the intended project (values never printed)
         run: |
-          test -n "$DATABASE_URL" && test -n "$SUPABASE_URL" || { echo "BLOCKED: environment secrets missing"; exit 1; }
-          echo "target ref: $(echo "$SUPABASE_URL" | sed -E 's#https://([^.]+)\..*#\1#')"
+          missing=0
+          for n in DATABASE_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY; do
+            if [ -n "${!n}" ]; then echo "$n: present"; else echo "$n: MISSING"; missing=1; fi
+          done
+          [ "$missing" = 0 ] || { echo "BLOCKED: environment secrets missing"; exit 1; }
+          ref="$(echo "$SUPABASE_URL" | sed -E 's#^https://([^.]+)\.supabase\.co/?$#\1#')"
+          [ "$ref" = "$EXPECTED_PROJECT_REF" ] || { echo "SUPABASE_URL does not match the expected project ref"; exit 1; }
+          case "$DATABASE_URL" in *"$EXPECTED_PROJECT_REF"*) echo "DATABASE_URL targets the expected project";; *) echo "DATABASE_URL does not contain the expected project ref"; exit 1;; esac
+          echo "target project ref: $EXPECTED_PROJECT_REF"
       - name: Migrate (idempotent, never drops)
         run: scripts/migrate.sh
       - name: Seed synthetic data
@@ -47,4 +54,7 @@ jobs:
       SLACK_APP_TOKEN: ${{ secrets.SLACK_APP_TOKEN }}
     steps:
       - uses: actions/checkout@v4
+      - name: Confirm Slack secrets are present (values never printed)
+        run: |
+          for n in SLACK_BOT_TOKEN SLACK_APP_TOKEN; do if [ -n "${!n}" ]; then echo "$n: present"; else echo "$n: MISSING"; exit 1; fi; done
       - run: node scripts/slack-smoke.mjs
