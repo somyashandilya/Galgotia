@@ -25,6 +25,14 @@ jobs:
       EXPECTED_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'tczwnlyuvofuyrcgmdfr' }}
     steps:
       - uses: actions/checkout@v4
+      - name: List the NAMES of secrets and variables this job can see (names only)
+        if: ${{ always() }}
+        env:
+          SECRET_NAMES: ${{ toJSON(secrets) }}
+          VAR_NAMES: ${{ toJSON(vars) }}
+        run: |
+          echo "secrets visible: $(echo "$SECRET_NAMES" | jq -r 'keys | join(", ")')"
+          echo "variables visible: $(echo "$VAR_NAMES" | jq -r 'keys | join(", ")')"
       - name: Confirm secrets are present and target the intended project (values never printed)
         run: |
           missing=0
