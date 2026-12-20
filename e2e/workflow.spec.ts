@@ -103,6 +103,25 @@ test.describe.serial('EY journey: lead to published opportunity to student appli
     await expect(page.getByText('Resume Screening').first()).toBeVisible();
   });
 
+  test('drive rounds: Team Lead runs a round in the Admin Console; the student sees it and the final selection', async ({ page }) => {
+    await signIn(page, ADMIN, 'team.lead.1'); await page.getByRole('button', { name: 'Opportunities', exact: true }).click();
+    await page.getByRole('button', { name: 'EY' }).first().click();
+    await page.getByRole('button', { name: 'Add round' }).click();
+    await page.getByLabel('Round name').fill('Aptitude test'); await page.getByLabel('Round venue').fill('Seminar Hall 1');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(page.getByTestId('round-1')).toContainText('Planned');
+    await page.getByRole('button', { name: 'Open round 1' }).click();
+    await expect(page.getByTestId('round-1')).toContainText('Open');
+    await page.getByRole('button', { name: /Mark Ananya Verma present/ }).click(); await expect(page.getByText('Attendance saved').first()).toBeVisible();
+    await page.getByRole('button', { name: /Pass Ananya Verma/ }).click(); await expect(page.getByText('Result saved').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Complete round 1' }).click(); await expect(page.getByTestId('round-1')).toContainText('Completed');
+    await page.getByLabel('Ananya Verma').check(); await page.getByRole('button', { name: 'Confirm final selection' }).click();
+    await expect(page.getByText('Final selection has been recorded')).toBeVisible();
+    await signIn(page, STUDENT, 'ananya.verma'); await page.getByRole('button', { name: 'Drives' }).click();
+    await expect(page.getByTestId('student-round')).toContainText('Aptitude test'); await expect(page.getByTestId('student-round')).toContainText('Cleared');
+    await page.getByRole('button', { name: 'My applications' }).click(); await expect(page.getByText('Selected').first()).toBeVisible();
+  });
+
   test('ineligible student sees why and has no Apply button', async ({ page }) => {
     await signIn(page, STUDENT, 'rohan.kapoor');
     await page.getByRole('button', { name: 'Opportunities', exact: true }).click();

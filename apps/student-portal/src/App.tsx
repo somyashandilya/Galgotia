@@ -94,13 +94,18 @@ function Applications({ api }: { api: Api }) {
 }
 
 function Drives({ api }: { api: Api }) {
-  const d = useLoad(() => api.get('/api/v1/student/drives'), []);
+  const d = useLoad(() => api.get('/api/v1/student/drives'), []); const rd = useLoad(() => api.get('/api/v1/student/drive-rounds'), []);
+  const RES: Record<string, string> = { pending: 'Result awaited', passed: 'Cleared', failed: 'Not cleared' };
   return <><div className="page-h"><div><h2>Drives</h2><div className="muted small">Drives you applied to or are eligible for.</div></div></div>
     {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : d.data.items.length === 0 ? <Empty title="No drives scheduled yet" /> : d.data.items.map((v: any) => <div className="card mb12" key={v.code}>
       <div className="row between"><div><div className="strong">{v.company}</div><div className="small muted">{v.title}</div></div><div className="right"><div className="strong">{fmtDate(v.driveDate)}</div><div className="small muted">{v.mode === 'online' ? 'Online' : 'On campus'}{v.venue ? `, ${v.venue}` : ''}</div></div></div>
       {v.instructions && <p className="small mt8">{v.instructions}</p>}
       {v.schedule.length > 0 && <div className="mt8">{v.schedule.map((s: any, i: number) => <div className="small" key={i}><b>{s.time}</b> · {s.label}</div>)}</div>}
-      {v.link && <div className="mt8 small">Joining link: <a href={v.link} target="_blank" rel="noopener noreferrer">{v.link}</a></div>}</div>)}</>;
+      {v.link && <div className="mt8 small">Joining link: <a href={v.link} target="_blank" rel="noopener noreferrer">{v.link}</a></div>}</div>)}
+    {rd.data?.items.length > 0 && <><h3 className="mt24 mb8">Your selection rounds</h3>{rd.data.items.map((o: any) => <div className="card mb12" key={o.opportunityId}>
+      <div className="strong">{o.company}</div><div className="small muted mb8">{o.title}</div>
+      {o.rounds.map((r: any) => <div className="row between small mt8" key={r.seq} data-testid="student-round"><div><b>Round {r.seq}: {r.name}</b><div className="muted">{r.scheduledAt ? fmtDateTime(r.scheduledAt) : 'Time to be announced'}{r.venue ? `, ${r.venue}` : ''}</div></div>
+        <div>{!r.participating ? <span className="muted">You were not in this round</span> : r.status === 'completed' || r.result !== 'pending' ? <span className="badge blue">{RES[r.result]}</span> : <span className="badge gray">Scheduled</span>}</div></div>)}</div>)}</>}</>;
 }
 
 function ProfilePage({ api, p, reload }: { api: Api; p: Profile; reload(): void }) {
