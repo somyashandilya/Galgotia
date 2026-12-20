@@ -1,5 +1,5 @@
 import type { App } from '@slack/bolt';
-import { PlacementApi, SlackApiError, friendly, type ActingApi } from './api.js';
+import { PlacementApi, SlackApiError, friendly, withPayload, type ActingApi } from './api.js';
 import * as V from './views.js';
 
 type Acting = { userId: string; api: ActingApi };
@@ -57,7 +57,7 @@ export function registerHandlers(app: App, deps: Deps) {
       try {
         const a = await identify(client, body.user.id);
         if (!a) return client.views.open({ trigger_id: body.trigger_id, view: unlinked });
-        const r = await fn({ a, body, client, value: act.value ?? act.selected_option?.value });
+        const r = await withPayload(body.trigger_id, () => fn({ a, body, client, value: act.value ?? act.selected_option?.value }));
         const inModal = body.container?.type === 'view' && body.view?.type === 'modal';
         if (r?.view) return inModal ? client.views.push({ trigger_id: body.trigger_id, view: r.view }) : client.views.open({ trigger_id: body.trigger_id, view: r.view });
         if (inModal && body.view?.callback_id === 'lead_detail_modal') {
@@ -104,7 +104,7 @@ export function registerHandlers(app: App, deps: Deps) {
       if (!a) return ack({ response_action: 'errors', errors: { [view.blocks.find((b: any) => b.type === 'input')?.block_id ?? 'x']: 'Your Slack account is not linked to a placement staff account.' } });
       const first = view.blocks.find((b: any) => b.type === 'input')?.block_id as string;
       try {
-        const errors = await fn({ a, view, values: view.state.values, meta: view.private_metadata ? JSON.parse(view.private_metadata) : {}, client, user: body.user.id });
+        const errors = await withPayload(body.trigger_id ?? view.id, () => fn({ a, view, values: view.state.values, meta: view.private_metadata ? JSON.parse(view.private_metadata) : {}, client, user: body.user.id }));
         if (errors && Object.keys(errors).length) return ack({ response_action: 'errors', errors });
         await ack(); await publishHome(client, body.user.id);
       } catch (e) { return ack({ response_action: 'errors', errors: { [first]: friendly(e) } }); }

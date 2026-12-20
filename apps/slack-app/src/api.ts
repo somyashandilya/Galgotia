@@ -1,4 +1,9 @@
-import { createHmac, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+const payloadScope = new AsyncLocalStorage<string>();
+/** Runs fn with the Slack payload id (trigger_id) in scope, so every API write made for that payload gets a stable idempotency key. Slack redelivers the same payload on retry. */
+export const withPayload = <T>(id: string | undefined, fn: () => Promise<T>): Promise<T> => (id ? payloadScope.run(id, fn) : fn());
 
 export const NIL_USER = '00000000-0000-0000-0000-000000000000';
 export class SlackApiError extends Error {
@@ -13,7 +18,10 @@ export class PlacementApi {
   async request<T = any>(acting: string, method: string, path: string, body?: unknown, idem?: string): Promise<T> {
     const headers: Record<string, string> = { authorization: this.cred(acting), 'x-acting-user': acting };
     if (body !== undefined) headers['content-type'] = 'application/json';
-    if (method !== 'GET') headers['idempotency-key'] = idem ?? `slack-${randomUUID()}`;
+    if (method !== 'GET') {
+      const scope = payloadScope.getStore();
+      headers['idempotency-key'] = idem ?? (scope ? `slack-${createHash('sha256').update([scope, method, path, JSON.stringify(body ?? null)].join('|')).digest('hex').slice(0, 48)}` : `slack-${randomUUID()}`);
+    }
     const r = await this.f(`${this.base}${path}`, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
     const text = await r.text(); const json = text ? JSON.parse(text) : null;
     if (!r.ok) throw new SlackApiError(r.status, json?.error?.code ?? 'ERROR', json?.error?.detail ?? null);
