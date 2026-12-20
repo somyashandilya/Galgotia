@@ -14,9 +14,11 @@ import { registerOpportunityRoutes } from './routes/opportunities.js';
 import { registerStudentRoutes } from './routes/student.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerMiscRoutes } from './routes/misc.js';
+import { buildOpenApi, type RouteInfo } from './openapi.js';
 
 declare module 'fastify' {
   interface FastifyRequest { principal: Principal }
+  interface FastifyInstance { routeTable: { method: string; url: string }[] }
 }
 
 export interface Ctx {
@@ -41,6 +43,9 @@ export async function buildApp(opts: { pool: pg.Pool; cfg: Config; storage?: Sto
   const { pool, cfg } = opts;
   const app = Fastify({ logger: cfg.NODE_ENV === 'test' ? false : { level: 'info', redact: ['req.headers.authorization', 'req.headers.cookie'] }, genReqId: () => crypto.randomUUID(), bodyLimit: 1_048_576 });
   const storage = opts.storage ?? makeStorage(cfg);
+  const registered: RouteInfo[] = [];
+  app.addHook('onRoute', (r) => { for (const m of [r.method].flat()) if (m !== 'HEAD' && m !== 'OPTIONS') registered.push({ method: m, url: r.url }); });
+  app.decorate('routeTable', registered);
 
   await app.register(helmet, { global: true });
   await app.register(cors, { origin: cfg.CORS_ORIGINS.split(',').map((s) => s.trim()), credentials: false, allowedHeaders: ['authorization', 'content-type', 'idempotency-key', 'x-acting-user'] });
@@ -65,7 +70,7 @@ export async function buildApp(opts: { pool: pg.Pool; cfg: Config; storage?: Sto
   });
   app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Not found' }, requestId: req.id }));
 
-  const publicPaths = [/^\/healthz$/, /^\/api\/v1\/auth\/providers$/, /^\/api\/v1\/dev\/login$/, /^\/api\/v1\/storage\/local/];
+  const publicPaths = [/^\/healthz$/, /^\/api\/v1\/openapi\.json$/, /^\/api\/v1\/auth\/providers$/, /^\/api\/v1\/dev\/login$/, /^\/api\/v1\/storage\/local/];
   app.addHook('preHandler', async (req) => {
     const url = req.url.split('?')[0]!;
     if (publicPaths.some((r) => r.test(url))) return;
@@ -121,5 +126,6 @@ export async function buildApp(opts: { pool: pg.Pool; cfg: Config; storage?: Sto
   registerOpportunityRoutes(ctx);
   registerStudentRoutes(ctx);
   registerAdminRoutes(ctx);
+  if (cfg.NODE_ENV !== 'production' || cfg.ENABLE_API_DOCS) app.get('/api/v1/openapi.json', async () => buildOpenApi(app.routeTable));
   return app;
 }

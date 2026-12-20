@@ -19,6 +19,8 @@ const schema = z.object({
   SUPABASE_URL: z.string().url().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional(),
   SUPABASE_STORAGE_BUCKET: z.string().default('student-documents'),
+  /** Serve /api/v1/openapi.json. Always on outside production; set true to publish it in production. */
+  ENABLE_API_DOCS: bool,
   PUBLIC_API_URL: z.string().default('http://localhost:8787'),
 });
 export type Config = z.infer<typeof schema>;

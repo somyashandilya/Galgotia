@@ -1,0 +1,6469 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Galgotias Placement API",
+    "version": "1.0.0",
+    "description": "One API behind the Slack app, the Student Placement Portal and the Super Admin Console. Errors share one shape. A record the caller may not see returns exactly the same 404 as a record that does not exist."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "System"
+    },
+    {
+      "name": "Session"
+    },
+    {
+      "name": "Notifications"
+    },
+    {
+      "name": "Search"
+    },
+    {
+      "name": "Reports"
+    },
+    {
+      "name": "Companies"
+    },
+    {
+      "name": "Leads"
+    },
+    {
+      "name": "Opportunities"
+    },
+    {
+      "name": "Applications"
+    },
+    {
+      "name": "Drives"
+    },
+    {
+      "name": "Drive rounds"
+    },
+    {
+      "name": "Admin"
+    },
+    {
+      "name": "Slack"
+    },
+    {
+      "name": "Student"
+    }
+  ],
+  "paths": {
+    "/api/v1/admin/announcements": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Publish an announcement",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_announcements",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "title",
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Audit events. Requires viewAudit",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_audit",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actorId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit/export": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Audit events as CSV. The export is itself audited",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_audit_export",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/companies": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "All companies",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_companies",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/courses": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Create a course",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_courses",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "departmentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "departmentId",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/courses/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Edit a course",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "patch_api_v1_admin_courses_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "departmentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "departmentId",
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/departments": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Departments and courses",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_departments",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Create a department",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_departments",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 10
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "headName": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "courses": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/departments/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Edit a department",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "patch_api_v1_admin_departments_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 10
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "headName": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "courses": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/overview": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Administration overview",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_overview",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/permissions": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Permission catalogue and role grants",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_permissions",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Grant or revoke a permission for a role. Super Admin grants are locked",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "put_api_v1_admin_permissions",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "superadmin",
+                      "manager",
+                      "teamlead",
+                      "coordinator"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "allowed": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "role",
+                  "key",
+                  "allowed"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/settings": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "System settings",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_settings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Update system settings",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "put_api_v1_admin_settings",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "boolean"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/students/import": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Import student records (synthetic data only in this environment)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_students_import",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "rows": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "universityId": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "fullName": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "email": {
+                          "type": "string",
+                          "format": "email",
+                          "maxLength": 200
+                        },
+                        "phone": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "department": {
+                          "type": "string",
+                          "maxLength": 10
+                        },
+                        "course": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "graduationYear": {
+                          "type": "integer"
+                        },
+                        "cgpa": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 10
+                        },
+                        "class10": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "class12": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "activeBacklogs": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "historicalBacklogs": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "universityId",
+                        "fullName",
+                        "email",
+                        "department",
+                        "course",
+                        "graduationYear",
+                        "cgpa",
+                        "class10",
+                        "class12"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 500
+                  }
+                },
+                "required": [
+                  "rows"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/teams": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Teams with leads and coordinators",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_teams",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Create a team",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_teams",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/teams/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Edit a team",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "patch_api_v1_admin_teams_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/teams/{id}/coordinators": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Assign coordinators to a team",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call. Body is read by the handler: { userIds }.",
+        "operationId": "post_api_v1_admin_teams_id_coordinators",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/teams/{id}/lead": {
+      "put": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Assign the Team Lead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call. Body is read by the handler: { userId }.",
+        "operationId": "put_api_v1_admin_teams_id_lead",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Staff users. Requires manageUsers",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_users",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teamId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Create or invite a staff user. Requires manageUsers",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_users",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 200
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "superadmin",
+                      "manager",
+                      "teamlead",
+                      "coordinator"
+                    ]
+                  },
+                  "teamId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Edit a staff user",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "patch_api_v1_admin_users_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 200
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "role": {
+                    "type": "string",
+                    "enum": [
+                      "superadmin",
+                      "manager",
+                      "teamlead",
+                      "coordinator"
+                    ]
+                  },
+                  "teamId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/activate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Reactivate a staff user",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_users_id_activate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Deactivate a staff user",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_users_id_deactivate",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{id}/transfer-engagements": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Transfer a user's open leads to another coordinator",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call. Body is read by the handler: { toUserId }.",
+        "operationId": "post_api_v1_admin_users_id_transfer_engagements",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications/{id}/advance": {
+      "post": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Move an application to the next stage",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_applications_id_advance",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications/{id}/documents/{docId}/url": {
+      "get": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Signed 60 second URL for an applicant document",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_applications_id_documents_docId_url",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "docId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/applications/{id}/reject": {
+      "post": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Mark an application not selected",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_applications_id_reject",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/providers": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Sign-in providers the deployment offers",
+        "description": "No sign-in needed.",
+        "operationId": "get_api_v1_auth_providers",
+        "security": [],
+        "x-audience": "public",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies": {
+      "get": {
+        "tags": [
+          "Companies"
+        ],
+        "summary": "Company typeahead (names only, never engagement data)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_companies",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{id}": {
+      "get": {
+        "tags": [
+          "Companies"
+        ],
+        "summary": "One company",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_companies_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/{id}/engagements": {
+      "get": {
+        "tags": [
+          "Companies"
+        ],
+        "summary": "Engagements for a company that the caller may see",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_companies_id_engagements",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/companies/duplicate-check": {
+      "post": {
+        "tags": [
+          "Companies"
+        ],
+        "summary": "Check whether a company and department already has an active lead. Rate limited",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_companies_duplicate_check",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "companyName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "departmentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "excludeEngagementId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "companyName",
+                  "departmentId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/dev/login": {
+      "post": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Local development sign-in. Absent when NODE_ENV is production",
+        "description": "No sign-in needed.",
+        "operationId": "post_api_v1_dev_login",
+        "security": [],
+        "x-audience": "public",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Register a lead (draft). Requires createLead. Honours Idempotency-Key",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "company": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "website": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      },
+                      "industry": {
+                        "type": "string",
+                        "enum": [
+                          "professional_services",
+                          "it_services",
+                          "consulting_technology",
+                          "banking_finance",
+                          "manufacturing",
+                          "legal_services",
+                          "education",
+                          "other"
+                        ],
+                        "nullable": true
+                      },
+                      "hqCity": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "departmentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "alumni_referral",
+                      "cold_outreach",
+                      "recruiter_inbound",
+                      "previous_year_partner",
+                      "career_fair",
+                      "other"
+                    ],
+                    "nullable": true
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "contact": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      },
+                      "email": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "email",
+                                "maxLength": 200
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "identified",
+                      "contacted",
+                      "in_discussion"
+                    ]
+                  }
+                },
+                "required": [
+                  "company",
+                  "departmentId",
+                  "contact"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "List leads within the caller's visibility",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_engagements",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "approval",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "departmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}": {
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Lead detail with contacts, activities, notes, outcomes and approvals",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_engagements_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Edit a lead the caller owns",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "patch_api_v1_engagements_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "summary": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "alumni_referral",
+                      "cold_outreach",
+                      "recruiter_inbound",
+                      "previous_year_partner",
+                      "career_fair",
+                      "other"
+                    ],
+                    "nullable": true
+                  },
+                  "company": {
+                    "type": "object",
+                    "properties": {
+                      "website": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      },
+                      "industry": {
+                        "type": "string",
+                        "enum": [
+                          "professional_services",
+                          "it_services",
+                          "consulting_technology",
+                          "banking_finance",
+                          "manufacturing",
+                          "legal_services",
+                          "education",
+                          "other"
+                        ],
+                        "nullable": true
+                      },
+                      "hqCity": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "contact": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "title": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      },
+                      "email": {
+                        "anyOf": [
+                          {
+                            "anyOf": [
+                              {
+                                "not": {}
+                              },
+                              {
+                                "type": "string",
+                                "format": "email",
+                                "maxLength": 200
+                              }
+                            ],
+                            "nullable": true
+                          },
+                          {
+                            "type": "string",
+                            "enum": [
+                              ""
+                            ]
+                          }
+                        ]
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/activities": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Log an activity (owner only)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_activities",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "call",
+                      "email",
+                      "meeting",
+                      "message",
+                      "other"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "type",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/approve": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Approve a lead. Requires approveLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_approve",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/confirmation": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Record that the company confirmed participation (owner only)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_confirmation",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirmedOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  },
+                  "contactId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "Email",
+                      "Call",
+                      "Meeting",
+                      "Message"
+                    ],
+                    "nullable": true
+                  },
+                  "details": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "confirmedOn",
+                  "details"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/contacts": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Add a recruiter contact (owner only)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_contacts",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "email",
+                            "maxLength": 200
+                          }
+                        ],
+                        "nullable": true
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/conversion-request": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Ask for the lead to be converted to an opportunity (owner only)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_conversion_request",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roles": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "openings": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "timeline": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "roles",
+                  "openings"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/convert": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Convert a confirmed lead to a draft opportunity. Requires convertLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_convert",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "submit": {
+                    "type": "boolean"
+                  },
+                  "opportunity": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "employmentType": {
+                        "type": "string",
+                        "enum": [
+                          "full_time",
+                          "internship",
+                          "internship_ppo"
+                        ]
+                      },
+                      "jd": {
+                        "type": "string",
+                        "maxLength": 20000,
+                        "nullable": true
+                      },
+                      "location": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      },
+                      "compensationLabel": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      },
+                      "compensationLpa": {
+                        "type": "number",
+                        "minimum": 0,
+                        "nullable": true
+                      },
+                      "openings": {
+                        "type": "integer",
+                        "exclusiveMinimum": true,
+                        "minimum": 0,
+                        "nullable": true
+                      },
+                      "deadline": {
+                        "type": "string",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                        "nullable": true
+                      },
+                      "departmentIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "courseIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      },
+                      "minCgpa": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 10,
+                        "nullable": true
+                      },
+                      "class10Min": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "nullable": true
+                      },
+                      "class12Min": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "nullable": true
+                      },
+                      "maxActiveBacklogs": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "nullable": true
+                      },
+                      "maxHistoricalBacklogs": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "nullable": true
+                      },
+                      "graduationYear": {
+                        "type": "integer",
+                        "minimum": 2000,
+                        "maximum": 2100,
+                        "nullable": true
+                      },
+                      "requiredSkills": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "maxItems": 50
+                      },
+                      "additionalCriteria": {
+                        "type": "string",
+                        "maxLength": 2000,
+                        "nullable": true
+                      },
+                      "requiredDocuments": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "resume",
+                            "class10_marksheet",
+                            "class12_marksheet",
+                            "semester_marksheets",
+                            "photo_id",
+                            "cover_letter",
+                            "portfolio"
+                          ]
+                        }
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/notes": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Add a note (owner only)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_notes",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/outcomes": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Record an outcome (owner only)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_outcomes",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4000
+                  },
+                  "recordedOn": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/reject": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Reject a lead with a reason. Requires approveLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_reject",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/return": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Return a lead with a reason. Requires approveLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_return",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/status": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Change the lead status (owner only)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_status",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "identified",
+                      "contacted",
+                      "in_discussion",
+                      "on_hold",
+                      "closed"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/{id}/submit": {
+      "post": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Submit a draft or returned lead for approval",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_engagements_id_submit",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/queues/conversions": {
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Leads with a conversion request or confirmed participation. Requires convertLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_engagements_queues_conversions",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/engagements/queues/pending-approval": {
+      "get": {
+        "tags": [
+          "Leads"
+        ],
+        "summary": "Leads awaiting approval. Requires approveLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_engagements_queues_pending_approval",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/internal/slack/options/companies": {
+      "get": {
+        "tags": [
+          "Slack"
+        ],
+        "summary": "Company options for the Slack typeahead. Service credential only",
+        "description": "Slack service credential (Authorization: Service <timestamp>.<hmac>) plus X-Acting-User.",
+        "operationId": "get_api_v1_internal_slack_options_companies",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "service",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/internal/slack/resolve-user": {
+      "post": {
+        "tags": [
+          "Slack"
+        ],
+        "summary": "Link a Slack member to a staff account by email. Service credential only",
+        "description": "Slack service credential (Authorization: Service <timestamp>.<hmac>) plus X-Acting-User.",
+        "operationId": "post_api_v1_internal_slack_resolve_user",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "service",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "slackUserId": {
+                    "type": "string",
+                    "pattern": "^[UW][A-Z0-9]{2,}$"
+                  },
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "slackUserId",
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/lookups": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "Departments with courses, teams and the academic year",
+        "description": "Staff or student bearer token.",
+        "operationId": "get_api_v1_lookups",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "any",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "tags": [
+          "Session"
+        ],
+        "summary": "The signed-in staff user, role and resolved permission map",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_me",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Staff in-app notifications",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_notifications",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark one staff notification read",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_notifications_id_read",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mark all staff notifications read",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_notifications_read_all",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/openapi.json": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "This document. Served outside production, or when ENABLE_API_DOCS is true",
+        "description": "No sign-in needed.",
+        "operationId": "get_api_v1_openapi_json",
+        "security": [],
+        "x-audience": "public",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities": {
+      "get": {
+        "tags": [
+          "Opportunities"
+        ],
+        "summary": "List opportunities within visibility. Students use /api/v1/student/opportunities",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call. The same path serves staff only; the student list lives under /student.",
+        "operationId": "get_api_v1_opportunities",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "departmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}": {
+      "get": {
+        "tags": [
+          "Opportunities"
+        ],
+        "summary": "Opportunity detail with criteria and review trail",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_opportunities_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Opportunities"
+        ],
+        "summary": "Edit a draft or returned opportunity. Partial saves allowed. Requires convertLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "patch_api_v1_opportunities_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "employmentType": {
+                    "type": "string",
+                    "enum": [
+                      "full_time",
+                      "internship",
+                      "internship_ppo"
+                    ]
+                  },
+                  "jd": {
+                    "type": "string",
+                    "maxLength": 20000,
+                    "nullable": true
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "compensationLabel": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "compensationLpa": {
+                    "type": "number",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "openings": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "deadline": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "departmentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "courseIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "minCgpa": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10,
+                    "nullable": true
+                  },
+                  "class10Min": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "nullable": true
+                  },
+                  "class12Min": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "nullable": true
+                  },
+                  "maxActiveBacklogs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "maxHistoricalBacklogs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "graduationYear": {
+                    "type": "integer",
+                    "minimum": 2000,
+                    "maximum": 2100,
+                    "nullable": true
+                  },
+                  "requiredSkills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "maxItems": 50
+                  },
+                  "additionalCriteria": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "requiredDocuments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "resume",
+                        "class10_marksheet",
+                        "class12_marksheet",
+                        "semester_marksheets",
+                        "photo_id",
+                        "cover_letter",
+                        "portfolio"
+                      ]
+                    }
+                  },
+                  "version": {
+                    "type": "integer"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}/applicants": {
+      "get": {
+        "tags": [
+          "Applications"
+        ],
+        "summary": "Applicants for an opportunity",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_opportunities_id_applicants",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}/drive": {
+      "put": {
+        "tags": [
+          "Drives"
+        ],
+        "summary": "Set drive date, mode, venue, instructions and schedule",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "put_api_v1_opportunities_id_drive",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "driveDate": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "onsite",
+                      "online"
+                    ],
+                    "nullable": true
+                  },
+                  "venue": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "link": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "uri",
+                            "maxLength": 500
+                          }
+                        ],
+                        "nullable": true
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  },
+                  "instructions": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "schedule": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "time": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "label": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      },
+                      "required": [
+                        "time",
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 30
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}/finalize": {
+      "post": {
+        "tags": [
+          "Drive rounds"
+        ],
+        "summary": "Final selection from last-round passers; everyone else is marked not selected",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_opportunities_id_finalize",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "applicationIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 500
+                  }
+                },
+                "required": [
+                  "applicationIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}/missing": {
+      "get": {
+        "tags": [
+          "Opportunities"
+        ],
+        "summary": "Fields still required before submission",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_opportunities_id_missing",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}/review": {
+      "post": {
+        "tags": [
+          "Opportunities"
+        ],
+        "summary": "Approve (publish) or return an opportunity. Requires reviewOpportunity",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_opportunities_id_review",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "return"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "action"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}/rounds": {
+      "get": {
+        "tags": [
+          "Drive rounds"
+        ],
+        "summary": "Rounds with participants, attendance and results",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_opportunities_id_rounds",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Drive rounds"
+        ],
+        "summary": "Add a round. Owner, Team Lead or Super Admin",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_opportunities_id_rounds",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "aptitude",
+                      "group_discussion",
+                      "technical",
+                      "hr",
+                      "other"
+                    ]
+                  },
+                  "scheduledAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "venue": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/{id}/submit": {
+      "post": {
+        "tags": [
+          "Opportunities"
+        ],
+        "summary": "Submit an opportunity for review. Requires convertLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_opportunities_id_submit",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/opportunities/eligibility-preview": {
+      "post": {
+        "tags": [
+          "Opportunities"
+        ],
+        "summary": "Count and list students who pass the hard criteria. Requires convertLead",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_opportunities_eligibility_preview",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "employmentType": {
+                    "type": "string",
+                    "enum": [
+                      "full_time",
+                      "internship",
+                      "internship_ppo"
+                    ]
+                  },
+                  "jd": {
+                    "type": "string",
+                    "maxLength": 20000,
+                    "nullable": true
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "compensationLabel": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "compensationLpa": {
+                    "type": "number",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "openings": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "deadline": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "departmentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "courseIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "minCgpa": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 10,
+                    "nullable": true
+                  },
+                  "class10Min": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "nullable": true
+                  },
+                  "class12Min": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100,
+                    "nullable": true
+                  },
+                  "maxActiveBacklogs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "maxHistoricalBacklogs": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "graduationYear": {
+                    "type": "integer",
+                    "minimum": 2000,
+                    "maximum": 2100,
+                    "nullable": true
+                  },
+                  "requiredSkills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "maxItems": 50
+                  },
+                  "additionalCriteria": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "requiredDocuments": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "resume",
+                        "class10_marksheet",
+                        "class12_marksheet",
+                        "semester_marksheets",
+                        "photo_id",
+                        "cover_letter",
+                        "portfolio"
+                      ]
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/department-progress": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Department-wise progress within visibility",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_reports_department_progress",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/summary": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Headline counts within visibility",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_reports_summary",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reports/team-comparison": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Team comparison. Requires the viewManagement permission",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_reports_team_comparison",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rounds/{id}": {
+      "put": {
+        "tags": [
+          "Drive rounds"
+        ],
+        "summary": "Edit a round that is not completed. Rescheduling an open round notifies participants",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "put_api_v1_rounds_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "aptitude",
+                      "group_discussion",
+                      "technical",
+                      "hr",
+                      "other"
+                    ]
+                  },
+                  "scheduledAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "nullable": true
+                  },
+                  "venue": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rounds/{id}/attendance": {
+      "post": {
+        "tags": [
+          "Drive rounds"
+        ],
+        "summary": "Record attendance for an open round",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_rounds_id_attendance",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entries": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "applicationId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "attended": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "applicationId",
+                        "attended"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
+                  }
+                },
+                "required": [
+                  "entries"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rounds/{id}/complete": {
+      "post": {
+        "tags": [
+          "Drive rounds"
+        ],
+        "summary": "Complete a round. Absentees fail; unresolved attendees block completion (RESULTS_PENDING)",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_rounds_id_complete",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rounds/{id}/open": {
+      "post": {
+        "tags": [
+          "Drive rounds"
+        ],
+        "summary": "Open a round and notify participants",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_rounds_id_open",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/rounds/{id}/results": {
+      "post": {
+        "tags": [
+          "Drive rounds"
+        ],
+        "summary": "Record pass or fail. A pass needs attendance",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_rounds_id_results",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entries": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "applicationId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "result": {
+                          "type": "string",
+                          "enum": [
+                            "passed",
+                            "failed"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "applicationId",
+                        "result"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
+                  }
+                },
+                "required": [
+                  "entries"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search": {
+      "get": {
+        "tags": [
+          "Search"
+        ],
+        "summary": "Search leads and opportunities within the caller's visibility",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_search",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/storage/local": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Download a stored file with a signed, 60 second URL (local storage driver only)",
+        "description": "No sign-in needed.",
+        "operationId": "get_api_v1_storage_local",
+        "security": [],
+        "x-audience": "public",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/announcements": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Announcements for students",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_announcements",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/applications": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "The student's applications",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_applications",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/applications/{id}": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "One application with stage history",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_applications_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/dashboard": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Dashboard summary",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_dashboard",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/documents": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "The student's documents",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_documents",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Upload a PDF (5 MB maximum). Content is checked, not just the label",
+        "description": "Student bearer token.",
+        "operationId": "post_api_v1_student_documents",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "docType",
+                  "file"
+                ],
+                "properties": {
+                  "docType": {
+                    "type": "string"
+                  },
+                  "file": {
+                    "type": "string",
+                    "format": "binary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/documents/{id}": {
+      "delete": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Remove a document that no application depends on",
+        "description": "Student bearer token.",
+        "operationId": "delete_api_v1_student_documents_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/documents/{id}/url": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Signed 60 second URL for the student's own document",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_documents_id_url",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/drive-rounds": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Opened selection rounds for the student's applications",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_drive_rounds",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/drives": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Drives the student applied to or is eligible for",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_drives",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/me": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "The student's profile, completion and documents",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_me",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Edit phone and career interest. Academic fields are never writable",
+        "description": "Student bearer token.",
+        "operationId": "patch_api_v1_student_me",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 40,
+                    "nullable": true
+                  },
+                  "careerInterest": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/me/skills": {
+      "put": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Replace skills",
+        "description": "Student bearer token.",
+        "operationId": "put_api_v1_student_me_skills",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "skills": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80
+                    },
+                    "maxItems": 40
+                  }
+                },
+                "required": [
+                  "skills"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/me/summary": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Session check for students",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_me_summary",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/notifications": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Student notifications",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_notifications",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/notifications/{id}/read": {
+      "post": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Mark a student notification read",
+        "description": "Student bearer token.",
+        "operationId": "post_api_v1_student_notifications_id_read",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/opportunities": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Published opportunities with the student's eligibility",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_opportunities",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "departmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/opportunities/{id}": {
+      "get": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "One published opportunity with each eligibility check",
+        "description": "Student bearer token.",
+        "operationId": "get_api_v1_student_opportunities_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/student/opportunities/{id}/apply": {
+      "post": {
+        "tags": [
+          "Student"
+        ],
+        "summary": "Apply. Eligibility and documents are checked server side",
+        "description": "Student bearer token.",
+        "operationId": "post_api_v1_student_opportunities_id_apply",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "student",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "documentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Liveness check",
+        "description": "No sign-in needed.",
+        "operationId": "get_healthz",
+        "security": [],
+        "x-audience": "public",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "error",
+          "requestId"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "examples": [
+                  "NOT_FOUND",
+                  "FORBIDDEN",
+                  "VALIDATION_FAILED",
+                  "INVALID_TRANSITION"
+                ]
+              },
+              "message": {
+                "type": "string"
+              },
+              "detail": {}
+            }
+          },
+          "requestId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
