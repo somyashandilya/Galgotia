@@ -17,7 +17,7 @@ let server: Awaited<ReturnType<typeof buildApp>>; let api: PlacementApi;
 // A recording stand-in for Bolt's App and Slack's WebClient. Nothing here touches the Slack network.
 const handlers: Record<string, any> = {};
 const fakeApp: any = {
-  event: (n: string, f: any) => (handlers['event:' + n] = f), action: (n: string, f: any) => (handlers['action:' + n] = f), view: (n: string, f: any) => (handlers['view:' + n] = f),
+  event: (n: string, f: any) => (handlers['event:' + n] = f), action: (n: string, f: any) => (handlers['action:' + n] = f), view: (n: any, f: any) => (handlers[typeof n === 'string' ? 'view:' + n : 'view:closed:' + n.callback_id] = f),
   options: (n: string, f: any) => (handlers['options:' + n] = f), command: (n: string, f: any) => (handlers['command:' + n] = f),
 };
 const SLACK: Record<string, string | null> = { U0COORDA: 'coordinator.a', U0COORDB: 'coordinator.b', U0TEAMLD1: 'team.lead.1', U0MANAGER: 'manager.test', U0STRANGE: null };
@@ -113,12 +113,29 @@ describe('conversion and publication', () => {
     const tl = api.as((await api.resolveUser('U0TEAMLD1', 'team.lead.1@placement-test.example')).userId);
     const opp = (await tl.get('/api/v1/opportunities?status=draft')).items[0]; S.opp = opp;
     await fire('action:opp_submit', 'U0TEAMLD1', { action: { value: opp.id } }); expect(text(last('open'))).toContain('incomplete');   // required fields enforced
-    await fire('action:opp_edit', 'U0TEAMLD1', { action: { value: opp.id } }); const ev = last('open').view; expect(ev.blocks.length).toBeLessThanOrEqual(100);
+    await fire('action:opp_edit', 'U0TEAMLD1', { action: { value: opp.id } }); const s1 = last('open').view; expect(s1.callback_id).toBe('opp_wizard_modal'); expect(s1.title.text).toContain('Step 1 of 3'); expect(s1.notify_on_close).toBe(true);
     const deadline = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
-    const ok: any[] = []; await handlers['view:opp_edit_modal']({ ack: async (x?: any) => ok.push(x), body: { user: { id: 'U0TEAMLD1' } }, client, view: sv(ev.blocks, { title: { v: { value: 'Legal Associate' } }, employment: { v: { selected_option: { value: 'full_time' } } }, jd: { v: { value: 'Contracts and compliance' } }, location: { v: { value: 'Gurugram' } }, compensation: { v: { value: '9 LPA' } }, openings: { v: { value: '2' } }, deadline: { v: { selected_date: deadline } }, departments: { v: { selected_options: [{ value: S.law }] } }, cgpa: { v: { value: '7' } }, c10: { v: { value: '70' } }, c12: { v: { value: '70' } }, active_backlogs: { v: { value: '0' } }, hist_backlogs: { v: { value: '1' } }, grad_year: { v: { value: '2027' } }, skills: { v: { value: 'Legal Research' } }, additional: { v: {} } }, JSON.parse(ev.private_metadata)) });
-    expect(ok[0]).toBeUndefined();
-    const past: any[] = []; await handlers['view:opp_edit_modal']({ ack: async (x?: any) => past.push(x), body: { user: { id: 'U0TEAMLD1' } }, client, view: sv(ev.blocks, { title: { v: { value: 'x' } }, employment: { v: { selected_option: { value: 'full_time' } } }, deadline: { v: { selected_date: '2020-01-01' } } }, JSON.parse(ev.private_metadata)) });
-    expect(past[0].errors.deadline).toBeTruthy();
+    const v1 = { title: { v: { value: 'Legal Associate' } }, employment: { v: { selected_option: { value: 'full_time' } } }, jd: { v: { value: 'Contracts and compliance' } }, location: { v: { value: 'Gurugram' } }, compensation: { v: { value: '9 LPA' } }, openings: { v: { value: '2' } }, deadline: { v: { selected_date: deadline } } };
+    const wiz = (view: any, values: any, acks: any[]) => handlers['view:opp_wizard_modal']({ ack: async (x?: any) => acks.push(x), body: { user: { id: 'U0TEAMLD1' } }, client, view: sv(view.blocks, values, JSON.parse(view.private_metadata)) });
+    // validation: a past deadline and an empty title are reported and nothing is saved
+    const bad: any[] = []; await wiz(s1, { ...v1, deadline: { v: { selected_date: '2020-01-01' } } }, bad); expect(bad[0].errors.deadline).toBeTruthy();
+    const noTitle: any[] = []; await wiz(s1, { ...v1, title: { v: {} } }, noTitle); expect(noTitle[0].errors.title).toBeTruthy();
+    // step 1 -> step 2 saves the role fields and shows the eligibility step
+    const n1: any[] = []; await wiz(s1, v1, n1); const s2 = n1[0].view; expect(n1[0].response_action).toBe('update'); expect(s2.title.text).toContain('Step 2 of 3'); expect(s2.blocks.length).toBeLessThanOrEqual(100);
+    expect((await tl.get(`/api/v1/opportunities/${opp.id}`)).title).toBe('Legal Associate');
+    // closing in the middle of step 2 keeps what was typed (a past deadline is not part of step 2, so only valid fields are saved)
+    const closed: any[] = []; await handlers['view:closed:opp_wizard_modal']({ ack: async (x?: any) => closed.push(x), body: { user: { id: 'U0TEAMLD1' } }, client, view: sv(s2.blocks, { departments: { v: { selected_options: [{ value: S.law }] } }, cgpa: { v: { value: '7' } }, c10: { v: { value: '70' } }, c12: { v: {} }, active_backlogs: { v: {} }, hist_backlogs: { v: {} }, grad_year: { v: {} } }, JSON.parse(s2.private_metadata)) });
+    const afterClose = await tl.get(`/api/v1/opportunities/${opp.id}`); expect(Number(afterClose.criteria.minCgpa)).toBe(7); expect(afterClose.jd).toBe('Contracts and compliance');
+    // Back from step 2 saves and re-renders step 1 with the saved values; the stale view version is tolerated by re-reading
+    const reopened = (await tl.get(`/api/v1/opportunities/${opp.id}`)); const s2b = V.oppStepView(reopened, await tl.get('/api/v1/lookups'), 2);
+    const v2 = { departments: { v: { selected_options: [{ value: S.law }] } }, cgpa: { v: { value: '7' } }, c10: { v: { value: '70' } }, c12: { v: { value: '70' } }, active_backlogs: { v: { value: '0' } }, hist_backlogs: { v: { value: '1' } }, grad_year: { v: { value: '2027' } } };
+    await handlers['action:opp_wizard_back']({ ack: async () => undefined, client, body: { user: { id: 'U0TEAMLD1' }, trigger_id: 'back1', view: { id: 'V1', private_metadata: s2b.private_metadata, state: { values: v2 } } } });
+    expect(last('update').view.title.text).toContain('Step 1 of 3'); expect(text(last('update').view)).toContain('Legal Associate');
+    const back1 = last('update').view; const toS2: any[] = []; await wiz(back1, v1, toS2); const s2c = toS2[0].view;   // after Back the metadata carries the new version
+    const stale: any[] = []; await wiz(s2b, v2, stale); expect(stale[0].errors).toBeTruthy();   // a stale view is refused, not silently merged
+    const n2: any[] = []; await wiz(s2c, v2, n2); const s3 = n2[0].view; expect(s3.title.text).toContain('Step 3 of 3'); expect(s3.submit.text).toBe('Save draft'); expect(text(s3)).toContain('Still needed');
+    const done: any[] = []; await wiz(s3, { skills: { v: { value: 'Legal Research' } }, additional: { v: {} } }, done); expect(done[0]).toBeUndefined();
+    const saved = await tl.get(`/api/v1/opportunities/${opp.id}`); expect(saved.criteria.requiredSkills).toEqual(['Legal Research']); expect(Number(saved.criteria.minCgpa)).toBe(7); expect(saved.title).toBe('Legal Associate');
     await fire('action:opp_submit', 'U0TEAMLD1', { action: { value: opp.id } });
     expect((await tl.get(`/api/v1/opportunities/${opp.id}`)).status).toBe('pending_review');
     await fire('action:opp_approve', 'U0TEAMLD1', { action: { value: opp.id } }); expect(text(last('open'))).toContain('permission');

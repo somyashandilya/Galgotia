@@ -83,7 +83,50 @@ export function registerHandlers(app: App, deps: Deps) {
   action('lead_note', async ({ value }) => ({ view: V.noteView(value) }));
   action('lead_convert', async ({ a, value }) => { const o = await a.api.post<{ id: string }>(`/api/v1/engagements/${value}/convert`, {}); return { view: await openOpp(a, o.id) }; });
   action('opp_open', async ({ a, value }) => ({ view: await openOpp(a, value) }));
-  action('opp_edit', async ({ a, value }) => { const [o, lk] = await Promise.all([a.api.get('/api/v1/opportunities/' + value), a.api.get('/api/v1/lookups')]); return { view: V.oppEditView(o, lk) }; });
+  action('opp_edit', async ({ a, value }) => { const [o, lk] = await Promise.all([a.api.get('/api/v1/opportunities/' + value), a.api.get('/api/v1/lookups')]); return { view: V.oppStepView(o, lk, 1) }; });
+
+  // ----- three-step opportunity editor. The draft is saved on Next, Back and when the modal is closed.
+  const stepView = async (a: Acting, id: string, step: 1 | 2 | 3) => {
+    const [o, lk, miss] = await Promise.all([a.api.get<any>('/api/v1/opportunities/' + id), a.api.get('/api/v1/lookups'), step === 3 ? a.api.get<{ missing: string[] }>(`/api/v1/opportunities/${id}/missing`) : Promise.resolve({ missing: [] as string[] })]);
+    return V.oppStepView(o, lk as any, step, miss.missing);
+  };
+  /** Saves one step. With lenient set, invalid values (a past deadline) are skipped instead of reported, so closing never loses the rest. */
+  const saveStep = async (a: Acting, meta: { id: string; version: number; step: number }, values: any, lenient: boolean) => {
+    const body: Record<string, unknown> = V.parseOppStep(meta.step, values);
+    const today = new Date().toISOString().slice(0, 10);
+    if (body.deadline && String(body.deadline) < today) { if (lenient) delete body.deadline; else return { error: { deadline: 'The deadline cannot be in the past.' } }; }
+    if (meta.step === 1 && !lenient && !body.title) return { error: { title: 'Enter a title.' } };
+    const saved = await a.api.patch<{ version: number }>(`/api/v1/opportunities/${meta.id}`, { ...body, version: meta.version });
+    return { saved };
+  };
+  app.view('opp_wizard_modal', async ({ ack, view, body, client }: any) => {
+    const a = await identify(client, body.user.id);
+    if (!a) return ack({ response_action: 'errors', errors: { [view.blocks.find((b: any) => b.type === 'input')?.block_id ?? 'x']: 'Your Slack account is not linked to a placement staff account.' } });
+    const meta = JSON.parse(view.private_metadata); const first = view.blocks.find((b: any) => b.type === 'input')?.block_id as string;
+    try {
+      const r = await withPayload(body.trigger_id ?? view.id, () => saveStep(a, meta, view.state.values, false));
+      if (r.error) return ack({ response_action: 'errors', errors: r.error });
+      if (meta.step < V.OPP_STEPS) return ack({ response_action: 'update', view: await stepView(a, meta.id, (meta.step + 1) as 2 | 3) });
+      await ack(); await publishHome(client, body.user.id);
+    } catch (e) { return ack({ response_action: 'errors', errors: { [first]: friendly(e) } }); }
+  });
+  app.view({ callback_id: 'opp_wizard_modal', type: 'view_closed' } as any, async ({ ack, view, body, client, logger }: any) => {
+    await ack();
+    try {
+      const a = await identify(client, body.user.id); if (!a) return;
+      await withPayload(view.id, () => saveStep(a, JSON.parse(view.private_metadata), view.state.values, true));
+      await publishHome(client, body.user.id);
+    } catch (e) { logger?.warn?.(e); }
+  });
+  app.action('opp_wizard_back', async ({ ack, body, client }: any) => {
+    await ack();
+    try {
+      const a = await identify(client, body.user.id); if (!a) return;
+      const meta = JSON.parse(body.view.private_metadata);
+      await withPayload(body.trigger_id, () => saveStep(a, meta, body.view.state.values, true)).catch(() => undefined);
+      await client.views.update({ view_id: body.view.id, view: await stepView(a, meta.id, (meta.step - 1) as 1 | 2) });
+    } catch (e) { await fail(client, body.trigger_id, e); }
+  });
   action('opp_submit', async ({ a, value }) => { await a.api.post(`/api/v1/opportunities/${value}/submit`); });
   action('opp_approve', async ({ a, value }) => { await a.api.post(`/api/v1/opportunities/${value}/review`, { action: 'approve' }); });
   action('opp_return', async ({ value }) => ({ view: V.oppReturnView(value) }));
@@ -131,11 +174,6 @@ export function registerHandlers(app: App, deps: Deps) {
     await a.api.post(`/api/v1/engagements/${meta.id}/conversion-request`, { roles: String(values.roles.v.value ?? '').trim(), openings: n, timeline: String(values.timeline?.v?.value ?? '').trim() || undefined, note: String(values.note?.v?.value ?? '').trim() || undefined });
   });
   submit('lead_note_modal', async ({ a, values, meta }) => { await a.api.post(`/api/v1/engagements/${meta.id}/notes`, { body: String(values.body.v.value ?? '').trim() }); });
-  submit('opp_edit_modal', async ({ a, values, meta }) => {
-    const p = V.parseOppEdit(values);
-    if (p.deadline && p.deadline < new Date().toISOString().slice(0, 10)) return { deadline: 'The deadline cannot be in the past.' };
-    await a.api.patch(`/api/v1/opportunities/${meta.id}`, { ...p, version: meta.version });
-  });
   submit('opp_return_modal', async ({ a, values, meta }) => {
     const note = String(values.note.v.value ?? '').trim(); if (!note) return { note: 'A note is required.' };
     await a.api.post(`/api/v1/opportunities/${meta.id}/review`, { action: 'return', note });
