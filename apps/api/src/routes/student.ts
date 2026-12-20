@@ -34,6 +34,7 @@ export function registerStudentRoutes(x: Ctx) {
   app.get(`${P}/applications`, async (req) => { x.studentOnly(req); return { items: await x.call(req, 'fn_student_applications') }; });
   app.get(`${P}/applications/:id`, async (req) => { x.studentOnly(req); const { id } = x.parse(idParam, req.params); return x.call(req, 'fn_student_application', [id]); });
   app.get(`${P}/drives`, async (req) => { x.studentOnly(req); return { items: await x.call(req, 'fn_student_drives') }; });
+  app.get(`${P}/drive-rounds`, async (req) => { x.studentOnly(req); return { items: await x.call(req, 'fn_student_drive_rounds') }; });
   app.get(`${P}/announcements`, async (req) => {
     x.studentOnly(req);
     return x.db(req, async (c) => ({ items: await all(c, `select id, title, body, published_at as "publishedAt" from app.announcements where audience = 'students' order by published_at desc limit 20`) }));

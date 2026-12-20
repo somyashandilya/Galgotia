@@ -67,6 +67,36 @@ export function registerOpportunityRoutes(x: Ctx) {
     x.staffOnly(req); const { id } = x.parse(idParam, req.params); const b = x.parse(K.driveInput, req.body);
     return x.mutate(req, reply, async () => ({ body: await x.call(req, 'fn_save_drive', [id, b]) }));
   });
+  app.get(`${P}/opportunities/:id/rounds`, async (req) => {
+    x.staffOnly(req); const { id } = x.parse(idParam, req.params);
+    return x.call(req, 'fn_drive_rounds', [id]);
+  });
+  app.post(`${P}/opportunities/:id/rounds`, async (req, reply) => {
+    x.staffOnly(req); const { id } = x.parse(idParam, req.params); const b = x.parse(K.roundInput, req.body);
+    return x.mutate(req, reply, async () => ({ status: 201, body: await x.call(req, 'fn_add_round', [id, b]) }));
+  });
+  app.put(`${P}/rounds/:id`, async (req, reply) => {
+    x.staffOnly(req); const { id } = x.parse(idParam, req.params); const b = x.parse(K.roundUpdateInput, req.body);
+    return x.mutate(req, reply, async () => ({ body: await x.call(req, 'fn_update_round', [id, b]) }));
+  });
+  for (const [path, fnName] of [['open', 'fn_open_round'], ['complete', 'fn_complete_round']] as const) {
+    app.post(`${P}/rounds/:id/${path}`, async (req, reply) => {
+      x.staffOnly(req); const { id } = x.parse(idParam, req.params);
+      return x.mutate(req, reply, async () => ({ body: await x.call(req, fnName, [id]) }));
+    });
+  }
+  app.post(`${P}/rounds/:id/attendance`, async (req, reply) => {
+    x.staffOnly(req); const { id } = x.parse(idParam, req.params); const b = x.parse(K.attendanceInput, req.body);
+    return x.mutate(req, reply, async () => ({ body: await x.call(req, 'fn_record_attendance', [id, JSON.stringify(b.entries)]) }));
+  });
+  app.post(`${P}/rounds/:id/results`, async (req, reply) => {
+    x.staffOnly(req); const { id } = x.parse(idParam, req.params); const b = x.parse(K.roundResultsInput, req.body);
+    return x.mutate(req, reply, async () => ({ body: await x.call(req, 'fn_record_round_results', [id, JSON.stringify(b.entries)]) }));
+  });
+  app.post(`${P}/opportunities/:id/finalize`, async (req, reply) => {
+    x.staffOnly(req); const { id } = x.parse(idParam, req.params); const b = x.parse(K.finalizeInput, req.body);
+    return x.mutate(req, reply, async () => ({ body: await x.call(req, 'fn_finalize_selection', [id, b.applicationIds]) }));
+  });
   for (const action of ['advance', 'reject'] as const) {
     app.post(`${P}/applications/:id/${action}`, async (req, reply) => {
       x.staffOnly(req); const { id } = x.parse(idParam, req.params);
