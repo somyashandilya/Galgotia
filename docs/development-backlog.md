@@ -8,7 +8,8 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 3. #3 Slack lead owner actions, application progress, `/placement search`. Independent. CI passing.
 4. #4 Process docs (this file and `CLAUDE.md`).
 5. #5 Drive rounds backend (migration 0015, API, tests). Independent of #1 to #3.
-6. #6 Drive rounds screens. Stacked on #2 and #5 (merge those first).
+6. #6 Drive rounds screens. Stacked on #2 and #5 (merge those first). CI passing.
+7. #7 Slack three-step opportunity editor with draft autosave. Merges cleanly with #3 (checked locally with both applied). Slack behaviour is tested against a recording stand-in, not live Slack.
 
 ## Completed (verified by tests in the repository or by CI)
 - Database schema, RLS, workflow functions, migrations 0001 to 0014, synthetic seed. Read-only security check `scripts/verify-db.sh`.
@@ -19,7 +20,7 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 
 ## Pending, in priority order
 1. Placement drives: DONE in PRs #5 (database, API, tests) and #6 (Admin Console and Student Portal screens), awaiting review. Not yet covered: Slack screens for rounds, drive round CSV export.
-2. Slack three-step opportunity conversion modal with draft autosave.
+2. Slack three-step opportunity editor with draft autosave: DONE in PR #7 (awaiting review). Remaining: Slack screens for drive rounds.
 3. OpenAPI document generated from the zod contracts, served by the API and checked in CI.
 4. Student Portal remaining items: audit each page against the wireframe and brief; announcements, drives and notifications completeness.
 5. Admin Console remaining items: visual hierarchy tree, unassigned coordinators, system configuration controls, lead transfer from the UI, compare each screen with the wireframe.
