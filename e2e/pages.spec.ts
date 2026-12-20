@@ -10,7 +10,7 @@ function watch(page: Page) {
   return bad;
 }
 
-const ADMIN_PAGES = ['Overview', 'Leads', 'Opportunities', 'Reports', 'Company master', 'Users', 'Teams and hierarchy', 'Departments and courses', 'Roles and permissions', 'Settings', 'Audit log'];
+const ADMIN_PAGES = ['Overview', 'Notifications', 'Leads', 'Opportunities', 'Reports', 'Company master', 'Users', 'Teams and hierarchy', 'Departments and courses', 'Roles and permissions', 'Settings', 'Audit log'];
 test('Super Admin: every Admin Console screen loads cleanly', async ({ page }) => {
   const bad = watch(page); await signIn(page, ADMIN, 'somya.sharma');
   for (const name of ADMIN_PAGES) {
