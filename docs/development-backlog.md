@@ -1,12 +1,14 @@
 # Development backlog
 
-Single source of truth for work status. Updated in every PR. Last updated 20 Dec 2026.
+Single source of truth for work status. Updated in every PR. Last updated 20 Dec 2026 (drive rounds added).
 
 ## Pull requests awaiting the owner's approval (merge in this order)
 1. #1 Admin Console staff notifications screen. CI passing.
 2. #2 Admin Console lead management actions and applicant stage control. Based on #1 (merge #1 first). CI passing.
 3. #3 Slack lead owner actions, application progress, `/placement search`. Independent. CI passing.
-4. Process docs (this file and `CLAUDE.md`).
+4. #4 Process docs (this file and `CLAUDE.md`).
+5. #5 Drive rounds backend (migration 0015, API, tests). Independent of #1 to #3.
+6. #6 Drive rounds screens. Stacked on #2 and #5 (merge those first).
 
 ## Completed (verified by tests in the repository or by CI)
 - Database schema, RLS, workflow functions, migrations 0001 to 0014, synthetic seed. Read-only security check `scripts/verify-db.sh`.
@@ -16,7 +18,7 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 - GitHub repository and CI (verified live on GitHub Actions).
 
 ## Pending, in priority order
-1. Placement drives: rounds, scheduling, attendance, results, final selection, student notifications (migration, API, Admin Console, Student Portal, tests).
+1. Placement drives: DONE in PRs #5 (database, API, tests) and #6 (Admin Console and Student Portal screens), awaiting review. Not yet covered: Slack screens for rounds, drive round CSV export.
 2. Slack three-step opportunity conversion modal with draft autosave.
 3. OpenAPI document generated from the zod contracts, served by the API and checked in CI.
 4. Student Portal remaining items: audit each page against the wireframe and brief; announcements, drives and notifications completeness.
