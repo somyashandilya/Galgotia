@@ -165,4 +165,11 @@ test.describe('Super Admin console', () => {
     await expect(dlg).toContainText('Participation Confirmed');
   });
 
+  test('staff notifications: the Team Lead sees the workflow notices, and Coordinator B sees none of them', async ({ page }) => {
+    await signIn(page, ADMIN, 'team.lead.1'); await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await expect(page.getByRole('table')).toBeVisible(); await expect(page.getByRole('table')).toContainText('EY');
+    await page.getByRole('button', { name: 'Mark all as read' }).click(); await expect(page.getByRole('button', { name: 'Mark all as read' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Sign out' }).click(); await signIn(page, ADMIN, 'coordinator.b'); await page.getByRole('button', { name: 'Notifications', exact: true }).click();
+    await expect(page.getByRole('table')).toHaveCount(0); await expect(page.getByText('No notifications yet')).toBeVisible();
+  });
 });
