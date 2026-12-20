@@ -15,7 +15,7 @@ features:
   slash_commands:
     - command: /placement
       description: Open the placement app or the lead form
-      usage_hint: "[lead]"
+      usage_hint: "lead | search <text>"
       url: https://REPLACE-WITH-RENDER-SLACK-APP-URL/slack/events
       should_escape: false
 oauth_config:
