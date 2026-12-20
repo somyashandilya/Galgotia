@@ -42,7 +42,7 @@ export function App() {
       <div className="row"><Avatar name={m.fullName} /><div><div className="strong small">{m.fullName}</div><div className="xs muted">{ROLE_LABEL[m.role]}{m.teamName ? `, ${m.teamName}` : ''}</div></div>
         <button className="btn sm" onClick={signOut}>Sign out</button></div></header>
     <div className="ad-body"><nav className="ad-side" aria-label="Main">{items.map((n) => <button key={n.id} className={`nav-i ${cur === n.id ? 'on' : ''}`} aria-current={cur === n.id ? 'page' : undefined} onClick={() => setPage(n.id)}>{n.label}</button>)}</nav>
-      <main className="ad-main"><div className="ad-in"><Page id={cur} me={m} api={api} go={setPage} /></div></main></div></div>;
+      <main className="ad-main" tabIndex={0} aria-label="Page content"><div className="ad-in"><Page id={cur} me={m} api={api} go={setPage} /></div></main></div></div>;
 }
 
 function Page({ id, me, api }: { id: string; me: Me; api: Api; go(p: string): void }) {

@@ -1,6 +1,6 @@
 :root{
   --navy:#0B1F4B;--navy-2:#12306B;--navy-3:#1B3F85;--blue:#1D4ED8;--blue-d:#1E40AF;--blue-l:#EAF1FF;
-  --green:#15803D;--green-l:#E7F6EC;--amber:#92400E;--amber-l:#FEF3C7;--red:#B91C1C;--red-l:#FDECEC;
+  --green:#166534;--green-l:#E7F6EC;--amber:#92400E;--amber-l:#FEF3C7;--red:#B91C1C;--red-l:#FDECEC;
   --ink:#0F172A;--mut:#526077;--line:#E2E8F0;--line-2:#CBD5E1;--bg:#F5F7FB;--card:#fff;--r:8px;
   --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
 }
@@ -36,7 +36,7 @@ a{color:var(--blue)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line-2);background:#fff;color:var(--ink);padding:7px 12px;border-radius:6px;font-weight:600;cursor:pointer;font-size:13px;white-space:nowrap}
 .btn:hover{background:#F1F5F9}
 .btn.primary{background:var(--blue);border-color:var(--blue);color:#fff}.btn.primary:hover{background:var(--blue-d)}
-.btn.green{background:var(--green);border-color:var(--green);color:#fff}.btn.green:hover{background:#166534}
+.btn.green{background:var(--green);border-color:var(--green);color:#fff}.btn.green:hover{background:#14532D}
 .btn.danger{color:var(--red);border-color:#F2B8B8}.btn.danger:hover{background:var(--red-l)}
 .btn.ghost{border-color:transparent;background:transparent;color:var(--blue)}.btn.ghost:hover{background:var(--blue-l)}
 .btn.sm{padding:4px 9px;font-size:12.5px}
