@@ -96,7 +96,8 @@ export function registerEngagementRoutes(x: Ctx) {
         () => one(c, `select conv_requested_at as "requestedAt", conv_roles as roles, conv_openings as openings, conv_timeline as timeline, conv_note as note, converted_at as "convertedAt", app.user_name(converted_by) as "convertedBy" from app.engagements where id = $1`, [id]),
       ]);
       const decision = await one(c, `select decision_reason as reason, decided_at as "decidedAt", app.user_name(decided_by) as "decidedBy" from app.engagements where id = $1`, [id]);
-      return { ...e, company: co, contacts, confirmation: conf ?? null, outcomes, activities: acts, notes, approvals, conversionInfo: conv, decision };
+      const ow = await one(c, `select owner_id as "ownerId" from app.engagements where id = $1`, [id]);
+      return { ...e, isOwner: ow?.ownerId === req.principal.id, company: co, contacts, confirmation: conf ?? null, outcomes, activities: acts, notes, approvals, conversionInfo: conv, decision };
     });
   });
 

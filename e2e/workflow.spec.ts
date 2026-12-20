@@ -92,6 +92,17 @@ test.describe.serial('EY journey: lead to published opportunity to student appli
     await expect(page.getByText('Legal Associate')).toBeVisible(); await expect(page.getByText('Applied').first()).toBeVisible();
   });
 
+  test('Team Lead advances the application in the Admin Console; the student sees the new stage', async ({ page }) => {
+    await signIn(page, ADMIN, 'team.lead.1'); await page.getByRole('button', { name: 'Opportunities', exact: true }).click();
+    await page.getByRole('button', { name: 'EY' }).first().click();
+    await expect(page.getByRole('heading', { name: 'Applicants' })).toBeVisible();
+    await expect(page.getByRole('row', { name: /Ananya/ })).toContainText('Applied');
+    await page.getByRole('button', { name: 'Move to Resume Screening' }).click();
+    await expect(page.getByText('Application advanced')).toBeVisible(); await expect(page.getByRole('row', { name: /Ananya/ })).toContainText('Resume Screening');
+    await signIn(page, STUDENT, 'ananya.verma'); await page.getByRole('button', { name: 'My applications' }).click();
+    await expect(page.getByText('Resume Screening').first()).toBeVisible();
+  });
+
   test('ineligible student sees why and has no Apply button', async ({ page }) => {
     await signIn(page, STUDENT, 'rohan.kapoor');
     await page.getByRole('button', { name: 'Opportunities', exact: true }).click();
@@ -130,4 +141,28 @@ test.describe('Super Admin console', () => {
     await expect(page.getByRole('table')).toContainText('lead.approve');
     const dl = page.waitForEvent('download'); await page.getByRole('button', { name: 'Export CSV' }).click(); expect((await dl).suggestedFilename()).toBe('audit.csv');
   });
+  test('lead owner manages an approved lead in the console: activity, contact, outcome, note, confirmation; others cannot', async ({ request, page }) => {
+    const lk = (await call(request, 'coordinator.d', 'get', '/api/v1/lookups')).body; const mba = lk.departments.find((d: any) => d.code === 'MBA');
+    const created = await call(request, 'coordinator.d', 'post', '/api/v1/engagements', { company: { name: 'Acme Advisory', industry: 'professional_services', hqCity: 'Mumbai' }, departmentId: mba.id, summary: 'MBA analysts', contact: { name: 'Recruiter Two', email: 'two@acme.example' } });
+    expect(created.status).toBe(201); expect((await call(request, 'coordinator.d', 'post', `/api/v1/engagements/${created.body.id}/submit`)).status).toBe(200);
+    expect((await call(request, 'team.lead.2', 'post', `/api/v1/engagements/${created.body.id}/approve`)).status).toBe(200);
+    await signIn(page, ADMIN, 'team.lead.2'); await page.getByRole('button', { name: 'Leads', exact: true }).click();
+    await page.getByRole('row', { name: /Acme Advisory/ }).getByRole('button', { name: 'Acme Advisory' }).click();
+    await expect(page.getByRole('button', { name: 'Log activity' })).toHaveCount(0);   // the Team Lead is not the owner
+    await page.evaluate(() => sessionStorage.clear());
+    await signIn(page, ADMIN, 'coordinator.d'); await page.getByRole('button', { name: 'Leads', exact: true }).click();
+    await page.getByRole('row', { name: /Acme Advisory/ }).getByRole('button', { name: 'Acme Advisory' }).click();
+    const dlg = page.getByRole('dialog').first();
+    await dlg.getByRole('button', { name: 'Log activity' }).click(); await page.getByLabel('Details').fill('Called the recruiter about the MBA drive.'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('Called the recruiter about the MBA drive.')).toBeVisible();
+    await dlg.getByRole('button', { name: 'Add recruiter contact' }).click(); await page.getByLabel('Contact name').fill('Recruiter Three'); await page.getByLabel('Contact email').fill('three@acme.example'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dlg).toContainText('Recruiter Three');
+    await dlg.getByRole('button', { name: 'Record outcome' }).click(); await page.getByLabel('Details').fill('They want to see the placement brochure.'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dlg).toContainText('They want to see the placement brochure.');
+    await dlg.getByRole('button', { name: 'Add note' }).click(); await page.getByLabel('Details').fill('Follow up on Friday.'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dlg).toContainText('Follow up on Friday.');
+    await dlg.getByRole('button', { name: 'Record confirmation' }).click(); await page.getByLabel('Date').fill(new Date().toISOString().slice(0, 10)); await page.getByLabel('Details').fill('Confirmed participation by email.'); await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dlg).toContainText('Participation Confirmed');
+  });
+
 });
