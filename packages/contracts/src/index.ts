@@ -77,3 +77,13 @@ export const ENGAGEMENT_STATUS_LABEL: Record<string, string> = {
 };
 export const APPROVAL_LABEL: Record<string, string> = { draft: 'Draft', pending_approval: 'Pending Approval', returned: 'Returned for modification', rejected: 'Rejected', approved: 'Approved' };
 export const STAGES = ['Applied', 'Resume Screening', 'Online Assessment', 'Technical Interview', 'HR Interview', 'Selected'] as const;
+
+// Placement drive rounds
+export const roundInput = z.object({
+  name: z.string().trim().min(1).max(100), kind: z.enum(['aptitude', 'group_discussion', 'technical', 'hr', 'other']).optional(),
+  scheduledAt: z.string().datetime({ offset: true }).optional().nullable(), venue: z.string().trim().max(300).optional().nullable(),
+});
+export const roundUpdateInput = roundInput.partial();
+export const attendanceInput = z.object({ entries: z.array(z.object({ applicationId: z.string().uuid(), attended: z.boolean() })).min(1).max(500) });
+export const roundResultsInput = z.object({ entries: z.array(z.object({ applicationId: z.string().uuid(), result: z.enum(['passed', 'failed']) })).min(1).max(500) });
+export const finalizeInput = z.object({ applicationIds: z.array(z.string().uuid()).max(500) });

@@ -233,3 +233,34 @@ describe('admin and rate limits', () => {
     expect((await call(null, 'POST', '/api/v1/internal/slack/resolve-user', { slackUserId: 'U0TEST005', email: 'coordinator.d@placement-test.example' }, { authorization: 'Service 1.' + 'a'.repeat(64), 'x-acting-user': NIL })).status).toBe(401);
   });
 });
+
+describe('placement drive rounds over HTTP', () => {
+  it('runs a two-round drive from setup to final selection; students see only their own rounds', async () => {
+    const opp = (await pool.query(`select id from app.opportunities where code = 'OPP-101'`)).rows[0].id;
+    const emails = (await pool.query(`select s.email from app.applications a join app.students s on s.id = a.student_id where a.opportunity_id = $1 and a.outcome = 'active' order by s.university_id`, [opp])).rows.map((r) => String(r.email).replace('@placement-test.example', ''));
+    expect((await call('manager.test', 'POST', `/api/v1/opportunities/${opp}/rounds`, { name: 'Test' })).status).toBe(403);
+    expect((await call('ananya.verma', 'POST', `/api/v1/opportunities/${opp}/rounds`, { name: 'Test' })).status).toBe(403);
+    expect((await call('coordinator.a', 'POST', `/api/v1/opportunities/${opp}/rounds`, { name: '' })).status).toBe(422);
+    const r1 = (await call('coordinator.a', 'POST', `/api/v1/opportunities/${opp}/rounds`, { name: 'Aptitude', kind: 'aptitude', scheduledAt: '2027-02-01T04:30:00Z', venue: 'Hall A' })).body;
+    const r2 = (await call('coordinator.a', 'POST', `/api/v1/opportunities/${opp}/rounds`, { name: 'Interview', kind: 'hr' })).body;
+    expect((await call(emails[0], 'GET', '/api/v1/student/drive-rounds')).body.items).toEqual([]);
+    expect((await call('coordinator.a', 'POST', `/api/v1/rounds/${r1.id}/open`)).body.participants).toBe(emails.length);
+    const seen = (await call(emails[0], 'GET', '/api/v1/student/drive-rounds')).body.items;
+    expect(seen[0].rounds).toHaveLength(1);
+    const view = (await call('coordinator.a', 'GET', `/api/v1/opportunities/${opp}/rounds`)).body;
+    const ids_ = view.rounds[0].participants.map((p: any) => p.applicationId);
+    const winner = ids_[0];
+    await call('coordinator.a', 'POST', `/api/v1/rounds/${r1.id}/attendance`, { entries: ids_.map((i: string) => ({ applicationId: i, attended: true })) });
+    expect((await call('coordinator.a', 'POST', `/api/v1/rounds/${r1.id}/complete`)).body.error.code).toBe('RESULTS_PENDING');
+    await call('coordinator.a', 'POST', `/api/v1/rounds/${r1.id}/results`, { entries: ids_.map((i: string) => ({ applicationId: i, result: i === winner ? 'passed' : 'failed' })) });
+    expect((await call('coordinator.a', 'POST', `/api/v1/rounds/${r1.id}/complete`)).body).toMatchObject({ passed: 1 });
+    await call('coordinator.a', 'POST', `/api/v1/rounds/${r2.id}/open`);
+    await call('coordinator.a', 'POST', `/api/v1/rounds/${r2.id}/attendance`, { entries: [{ applicationId: winner, attended: true }] });
+    await call('coordinator.a', 'POST', `/api/v1/rounds/${r2.id}/results`, { entries: [{ applicationId: winner, result: 'passed' }] });
+    await call('coordinator.a', 'POST', `/api/v1/rounds/${r2.id}/complete`);
+    expect((await call('manager.test', 'POST', `/api/v1/opportunities/${opp}/finalize`, { applicationIds: [winner] })).status).toBe(403);
+    expect((await call('coordinator.a', 'POST', `/api/v1/opportunities/${opp}/finalize`, { applicationIds: [winner] })).body).toEqual({ selected: 1, notSelected: 0 });
+    const stage = (await pool.query(`select current_stage from app.applications where id = $1`, [winner])).rows[0].current_stage;
+    expect(stage).toBe(5);
+  });
+});
