@@ -9,6 +9,8 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 4. #4 Process docs (this file and `CLAUDE.md`).
 5. #5 Drive rounds backend (migration 0015, API, tests). Independent of #1 to #3.
 6. #6 Drive rounds screens. Stacked on #2 and #5 (merge those first). CI passing.
+9. #9 Audit completeness test, user assignment notices (migration 0016), notification catalogue test. Stacked on #5.
+10. #10 Lifecycle end-to-end tests (return, rejection, privacy). Stacked on #9.
 8. #8 OpenAPI 3.1 document, tests and `pnpm openapi`. Stacked on #5 (merge #5 first).
 7. #7 Slack three-step opportunity editor with draft autosave. Merges cleanly with #3 (checked locally with both applied). Slack behaviour is tested against a recording stand-in, not live Slack.
 
@@ -25,9 +27,9 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 3. OpenAPI documentation: DONE in PR #8 (awaiting review). Regenerate with `pnpm openapi` after any route change; a test fails if it is stale.
 4. Student Portal remaining items: audit each page against the wireframe and brief; announcements, drives and notifications completeness.
 5. Admin Console remaining items: visual hierarchy tree, unassigned coordinators, system configuration controls, lead transfer from the UI, compare each screen with the wireframe.
-6. Notifications completeness: every event in the brief (lead and opportunity lifecycle, application stage, reminders, user moved, leads transferred) produces a staff or student notification with tests.
-7. Audit completeness: every mutating function writes an audit event (add a database test that enumerates the functions).
-8. Full lifecycle end-to-end tests across Coordinator, Team Lead, Manager, Super Admin and Student, including rejection and return paths.
+6. Notifications completeness: DONE in PR #9 (found and fixed the missing user assignment notice).
+7. Audit completeness: DONE in PR #9.
+8. Full lifecycle end-to-end tests: DONE in PR #10 for return, rejection, privacy and role boundaries. Remaining: re-point applicant steps to the UI once #2 merges; a Slack-driven lifecycle run once the local simulator exists (item 9).
 9. Local Slack event simulator (so the Slack flows can run without the real workspace), local worker run script.
 10. University SSO adapter interface (placeholder remains until official details exist), accessibility pass, load check.
 
