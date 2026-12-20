@@ -9,6 +9,7 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 4. #4 Process docs (this file and `CLAUDE.md`).
 5. #5 Drive rounds backend (migration 0015, API, tests). Independent of #1 to #3.
 6. #6 Drive rounds screens. Stacked on #2 and #5 (merge those first). CI passing.
+8. #8 OpenAPI 3.1 document, tests and `pnpm openapi`. Stacked on #5 (merge #5 first).
 7. #7 Slack three-step opportunity editor with draft autosave. Merges cleanly with #3 (checked locally with both applied). Slack behaviour is tested against a recording stand-in, not live Slack.
 
 ## Completed (verified by tests in the repository or by CI)
@@ -21,7 +22,7 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 ## Pending, in priority order
 1. Placement drives: DONE in PRs #5 (database, API, tests) and #6 (Admin Console and Student Portal screens), awaiting review. Not yet covered: Slack screens for rounds, drive round CSV export.
 2. Slack three-step opportunity editor with draft autosave: DONE in PR #7 (awaiting review). Remaining: Slack screens for drive rounds.
-3. OpenAPI document generated from the zod contracts, served by the API and checked in CI.
+3. OpenAPI documentation: DONE in PR #8 (awaiting review). Regenerate with `pnpm openapi` after any route change; a test fails if it is stale.
 4. Student Portal remaining items: audit each page against the wireframe and brief; announcements, drives and notifications completeness.
 5. Admin Console remaining items: visual hierarchy tree, unassigned coordinators, system configuration controls, lead transfer from the UI, compare each screen with the wireframe.
 6. Notifications completeness: every event in the brief (lead and opportunity lifecycle, application stage, reminders, user moved, leads transferred) produces a staff or student notification with tests.
