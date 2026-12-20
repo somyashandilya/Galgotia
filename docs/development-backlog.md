@@ -11,6 +11,7 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 6. #6 Drive rounds screens. Stacked on #2 and #5 (merge those first). CI passing.
 9. #9 Audit completeness test, user assignment notices (migration 0016), notification catalogue test. Stacked on #5.
 10. #10 Lifecycle end-to-end tests (return, rejection, privacy). Stacked on #9.
+12. #12 Accessibility pass (axe checks, contrast fix). Independent.
 11. #11 Local Slack simulator, worker file sink, `docs/local-development.md`. Independent.
 8. #8 OpenAPI 3.1 document, tests and `pnpm openapi`. Stacked on #5 (merge #5 first).
 7. #7 Slack three-step opportunity editor with draft autosave. Merges cleanly with #3 (checked locally with both applied). Slack behaviour is tested against a recording stand-in, not live Slack.
@@ -32,7 +33,7 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 7. Audit completeness: DONE in PR #9.
 8. Full lifecycle end-to-end tests: DONE in PR #10 for return, rejection, privacy and role boundaries. Remaining: re-point applicant steps to the UI once #2 merges; a Slack-driven lifecycle run once the local simulator exists (item 9).
 9. Local Slack event simulator and worker file sink: DONE in PR #11. Slack-driven lifecycle E2E on top of the simulator is still to do.
-10. University SSO adapter interface (placeholder remains until official details exist), accessibility pass, load check.
+10. Accessibility: automated axe WCAG 2.1 A/AA checks on every screen plus contrast and focus fixes are DONE in PR #12. Manual keyboard and screen reader testing is still pending. University SSO adapter interface (placeholder remains until official details exist) and load check are still to do.
 
 ## Blocked (needs credentials or access; none of these is verified live)
 | Item | Needs |
