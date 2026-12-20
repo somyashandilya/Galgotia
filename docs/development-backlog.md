@@ -1,0 +1,40 @@
+# Development backlog
+
+Single source of truth for work status. Updated in every PR. Last updated 20 Dec 2026.
+
+## Pull requests awaiting the owner's approval (merge in this order)
+1. #1 Admin Console staff notifications screen. CI passing.
+2. #2 Admin Console lead management actions and applicant stage control. Based on #1 (merge #1 first). CI passing.
+3. #3 Slack lead owner actions, application progress, `/placement search`. Independent. CI passing.
+4. Process docs (this file and `CLAUDE.md`).
+
+## Completed (verified by tests in the repository or by CI)
+- Database schema, RLS, workflow functions, migrations 0001 to 0014, synthetic seed. Read-only security check `scripts/verify-db.sh`.
+- API: auth, scoping, workflow endpoints, uploads and signed URLs, audit export, idempotency.
+- Admin Console (all screens listed in the blueprint except the items below), Student Portal (all pages), Slack app (App Home, lead, approval, conversion, opportunity review), worker.
+- Slack retry idempotency keys derived from the Slack payload.
+- GitHub repository and CI (verified live on GitHub Actions).
+
+## Pending, in priority order
+1. Placement drives: rounds, scheduling, attendance, results, final selection, student notifications (migration, API, Admin Console, Student Portal, tests).
+2. Slack three-step opportunity conversion modal with draft autosave.
+3. OpenAPI document generated from the zod contracts, served by the API and checked in CI.
+4. Student Portal remaining items: audit each page against the wireframe and brief; announcements, drives and notifications completeness.
+5. Admin Console remaining items: visual hierarchy tree, unassigned coordinators, system configuration controls, lead transfer from the UI, compare each screen with the wireframe.
+6. Notifications completeness: every event in the brief (lead and opportunity lifecycle, application stage, reminders, user moved, leads transferred) produces a staff or student notification with tests.
+7. Audit completeness: every mutating function writes an audit event (add a database test that enumerates the functions).
+8. Full lifecycle end-to-end tests across Coordinator, Team Lead, Manager, Super Admin and Student, including rejection and return paths.
+9. Local Slack event simulator (so the Slack flows can run without the real workspace), local worker run script.
+10. University SSO adapter interface (placeholder remains until official details exist), accessibility pass, load check.
+
+## Blocked (needs credentials or access; none of these is verified live)
+| Item | Needs |
+|---|---|
+| Supabase migrations, security check, private bucket, Auth users | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` visible to the `integration` workflow (they are not: the job sees only `github_token`) or a connected browser |
+| Slack live tests in galgotias1, Socket Mode, role tests | `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_SIGNING_SECRET`, real staff emails |
+| Render (API, Slack, worker) | `RENDER_API_KEY` and network access to `api.render.com` |
+| Vercel (Student Portal, Admin Console) | `VERCEL_TOKEN` and network access to `api.vercel.com` |
+| Production end-to-end tests and health checks | All of the above |
+
+## Test record
+20 Dec 2026, local PostgreSQL 16 with PRs 1 to 3 combined: lint, typecheck, build and secret scan pass, 87 unit and integration tests pass, 21 browser tests pass. CI passes on each PR branch.
