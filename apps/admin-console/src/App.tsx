@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Avatar, Badge, Empty, ErrorBox, Field, LoginForm, Loading, Modal, useAuth, useLoad, useToast, fmtDate, fmtDateTime, STAGES, APPROVAL_LABEL, STATUS_LABEL, OPP_LABEL, ROLE_LABEL, EMP_LABEL, SOURCE_LABEL, DOC_LABEL, INDUSTRY_LABEL, badgeFor, type Api } from '@gu/ui';
+import { Avatar, Badge, Empty, ErrorBox, Field, LoginForm, Loading, Modal, SkipLink, useAuth, useLoad, useToast, fmtDate, fmtDateTime, STAGES, APPROVAL_LABEL, STATUS_LABEL, OPP_LABEL, ROLE_LABEL, EMP_LABEL, SOURCE_LABEL, DOC_LABEL, INDUSTRY_LABEL, badgeFor, type Api } from '@gu/ui';
 
 type Me = { id: string; fullName: string; role: string; teamName: string | null; title: string | null; permissions: Record<string, boolean>; unread: number };
 
@@ -39,11 +39,12 @@ export function App() {
   const m = me.data; const items = NAV.filter((n) => n.show(m.permissions, m.role));
   const cur = items.find((n) => n.id === page) ? page : 'overview';
   return <div className="ad" style={{ height: '100vh' }}>
+    <SkipLink />
     <header className="ad-top"><div className="brand"><div className="logo">GU</div>Placement Admin Console</div><div className="spacer" />
       <div className="row"><Avatar name={m.fullName} /><div><div className="strong small">{m.fullName}</div><div className="xs muted">{ROLE_LABEL[m.role]}{m.teamName ? `, ${m.teamName}` : ''}</div></div>
         <button className="btn sm" onClick={signOut}>Sign out</button></div></header>
     <div className="ad-body"><nav className="ad-side" aria-label="Main">{items.map((n) => <button key={n.id} className={`nav-i ${cur === n.id ? 'on' : ''}`} aria-current={cur === n.id ? 'page' : undefined} onClick={() => setPage(n.id)}>{n.label}</button>)}</nav>
-      <main className="ad-main" tabIndex={0} aria-label="Page content"><div className="ad-in"><Page id={cur} me={m} api={api} go={setPage} /></div></main></div></div>;
+      <main className="ad-main" id="main-content" tabIndex={0} aria-label="Page content"><div className="ad-in"><Page id={cur} me={m} api={api} go={setPage} /></div></main></div></div>;
 }
 
 function Page({ id, me, api, go }: { id: string; me: Me; api: Api; go(p: string): void }) {
@@ -70,12 +71,17 @@ const Tile = ({ v, l, s }: { v: React.ReactNode; l: string; s?: string }) => <di
 function Overview({ me, api }: { me: Me; api: Api }) {
   const s = useLoad(() => api.get('/api/v1/reports/summary'), []);
   const o = useLoad(() => (me.permissions.manageUsers ? api.get('/api/v1/admin/overview') : Promise.resolve(null)), []);
+  const dep = useLoad(() => (me.permissions.viewManagement ? api.get('/api/v1/reports/department-progress') : Promise.resolve(null)), []);
+  const tm = useLoad(() => (me.permissions.viewManagement ? api.get('/api/v1/reports/team-comparison') : Promise.resolve(null)), []);
+  const bars = (rows: { label: string; n: number }[]) => { const total = rows.reduce((a, r) => a + r.n, 0); return rows.map((r) => <div className="mb12" key={r.label}><div className="row between small"><b>{r.label}</b><span className="muted">{r.n}</span></div><div className="bar" role="img" aria-label={`${r.label}: ${r.n} of ${total} leads`}><i style={{ width: `${total ? (r.n / total) * 100 : 0}%` }} /></div></div>); };
   return <>
     <PageH title="Overview" sub={`Welcome, ${me.fullName}. Figures follow your own visibility.`} />
     {s.error ? <ErrorBox error={s.error} /> : !s.data ? <Loading /> : <div className="grid c4">
       <Tile v={s.data.leads} l="Leads in scope" /><Tile v={s.data.awaitingApproval} l="Awaiting approval" /><Tile v={s.data.conversionRequests} l="Conversion requests" />
       <Tile v={s.data.opportunitiesInReview} l="Opportunities in review" /><Tile v={s.data.published} l="Published opportunities" /><Tile v={s.data.applications} l="Applications" />
       <Tile v={s.data.confirmed} l="Participation confirmed" /><Tile v={s.data.selected} l="Students selected" /></div>}
+    {dep.data && tm.data && <div className="grid c2 mt16"><div className="card"><div className="card-h"><h3>Leads by department</h3></div>{bars(dep.data.items.map((r: any) => ({ label: r.department, n: Number(r.leads) })))}</div>
+      <div className="card"><div className="card-h"><h3>Leads by team</h3></div>{bars(tm.data.items.map((r: any) => ({ label: r.team, n: Number(r.leads) })))}<div className="small muted">Leads owned by coordinators who are not in a team are not counted.</div></div></div>}
     {o.data && <div className="grid c2 mt16"><div className="card"><div className="card-h"><h3>Platform</h3></div>
       <dl className="kv"><dt>Users</dt><dd>{o.data.counts.users}</dd><dt>Teams</dt><dd>{o.data.counts.teams}</dd><dt>Active departments</dt><dd>{o.data.counts.departments}</dd><dt>Students</dt><dd>{o.data.counts.students}</dd></dl></div>
       <div className="card"><div className="card-h"><h3>Recent activity</h3></div>{o.data.recentAudit.map((a: any) => <div className="msg" key={a.id}><div className="body"><div className="small"><b>{a.actor ?? 'System'}</b> {a.action}</div><div className="xs muted">{a.targetLabel} · {fmtDateTime(a.at)}</div></div></div>)}</div></div>}
@@ -332,11 +338,31 @@ function Transfer({ from, users, api, onClose }: { from: any; users: any[]; api:
     <p>Open leads move to the new owner. Leads follow the new owner's team, so Team Lead visibility changes with them.</p>
     <Field label="New owner"><select className="select" aria-label="New owner" value={to} onChange={(e) => setTo(e.target.value)}>{targets.map((x) => <option key={x.id} value={x.id}>{x.fullName} ({x.team ?? 'no team'})</option>)}</select></Field></Modal>;
 }
+/** Read-only picture of who reports to whom: Super Admin, Placement Manager, then each Team Lead with their coordinators. */
+function Hierarchy({ teams, users }: { teams: any[]; users: any[] }) {
+  const active = (role: string) => users.filter((u) => u.role === role && u.status === 'active').map((u) => u.fullName).join(', ') || 'Not assigned';
+  return <div className="card mb12"><div className="card-h"><h3>Reporting hierarchy</h3></div><div className="tree" role="group" aria-label="Reporting hierarchy">
+    <div className="tn sa">{active('superadmin')}<small>Super Admin</small></div><div className="tline" /><div className="tn mg">{active('manager')}<small>Placement Manager</small></div><div className="tline" />
+    <div className="tbranch">{teams.map((t) => <div className="tcol" key={t.id}><div className="tline" /><div className="tn tl">{t.leadUserId ? (users.find((u) => u.id === t.leadUserId)?.fullName ?? 'Team Lead') : 'No Team Lead'}<small>{t.name}</small></div>
+      {t.coordinators.filter((c: any) => c.status !== 'inactive').map((c: any) => <div className="tn" key={c.id}>{c.fullName}<small>Coordinator</small></div>)}
+      {t.coordinators.filter((c: any) => c.status !== 'inactive').length === 0 && <div className="small muted">No coordinators in this team</div>}</div>)}</div></div></div>;
+}
+/** Coordinators who belong to no team cannot submit leads for approval, so they are listed with a way to place them. */
+function Unassigned({ users, teams, run, api }: { users: any[]; teams: any[]; run(fn: () => Promise<unknown>, m: string): void; api: Api }) {
+  const list = users.filter((u) => u.role === 'coordinator' && u.status === 'active' && !u.teamId);
+  return <div className="card mb12"><div className="card-h"><h3>Unassigned coordinators</h3><Badge tone={list.length ? 'amber' : 'green'}>{list.length}</Badge></div>
+    {list.length === 0 ? <div className="muted small">Every active coordinator belongs to a team.</div> : <>
+      <div className="hint mb8">These coordinators are not in a team, so their leads have no Team Lead to approve them. Choose a team for each.</div>
+      {list.map((u) => <div className="row between mb8" key={u.id}><span>{u.fullName}</span>
+        <select className="select" style={{ maxWidth: 240 }} aria-label={`Assign ${u.fullName} to a team`} value="" onChange={(e) => e.target.value && run(() => api.post(`/api/v1/admin/teams/${e.target.value}/coordinators`, { userId: u.id }), 'Coordinator assigned')}><option value="">Select a team</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></div>)}</>}</div>;
+}
 function Teams({ api }: { api: Api }) {
   const t = useToast(); const d = useLoad(() => api.get('/api/v1/admin/teams'), []); const users = useLoad(() => api.get('/api/v1/admin/users'), []); const [name, setName] = useState('');
   const run = async (fn: () => Promise<unknown>, m: string) => { try { await fn(); t.ok(m); d.reload(); users.reload(); } catch (e) { t.fail(e); } };
   return <><PageH title="Teams and hierarchy" sub="Each team has one Team Lead and its coordinators. Moving a coordinator moves their leads." />
     <div className="row mb12"><input className="input" style={{ maxWidth: 260 }} placeholder="New team name" aria-label="New team name" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn primary" disabled={!name.trim()} onClick={() => run(() => api.post('/api/v1/admin/teams', { name }).then(() => setName('')), 'Team created')}>Create team</button></div>
+    {d.data && users.data && <Hierarchy teams={d.data.items} users={users.data.items} />}
+    {users.data && <Unassigned users={users.data.items} teams={d.data?.items ?? []} run={run} api={api} />}
     {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : <div className="grid c2">{d.data.items.map((tm: any) => <div className="card" key={tm.id}><div className="card-h"><h3>{tm.name}</h3><Badge>{tm.leads} leads</Badge></div>
       <div className="small muted mb8">{tm.note}</div>
       <Field label="Team Lead"><select className="select" aria-label={`Team Lead for ${tm.name}`} value={tm.leadUserId ?? ''} onChange={(e) => run(() => api.put(`/api/v1/admin/teams/${tm.id}/lead`, { userId: e.target.value }), 'Team Lead updated')}>

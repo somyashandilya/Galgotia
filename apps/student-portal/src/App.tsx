@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Avatar, Badge, Empty, ErrorBox, Field, LoginForm, Loading, Modal, useAuth, useLoad, useToast, fmtDate, fmtDateTime, EMP_LABEL, DOC_LABEL, STAGES, type Api } from '@gu/ui';
+import { Avatar, Badge, Empty, ErrorBox, Field, LoginForm, Loading, Modal, SkipLink, useAuth, useLoad, useToast, fmtDate, fmtDateTime, EMP_LABEL, DOC_LABEL, STAGES, type Api } from '@gu/ui';
 
 const DEV_ACCOUNTS = [
   ['priya.nair', 'Priya Nair (MBA)'], ['vikram.chauhan', 'Vikram Chauhan (MBA)'], ['sneha.reddy', 'Sneha Reddy (MBA)'], ['arjun.malhotra', 'Arjun Malhotra (MBA)'],
@@ -21,10 +21,10 @@ export function App() {
       {(me.error as any)?.status === 403 && <div className="alert err" role="alert">This account is not a student account.</div>}</div></div>;
   if (me.loading || !me.data) return me.error ? <ErrorBox error={me.error} /> : <Loading />;
   const p = me.data;
-  return <div className="st"><header className="st-top"><div className="brand"><div className="logo">GU</div>Placement Portal</div>
+  return <div className="st"><SkipLink /><header className="st-top"><div className="brand"><div className="logo">GU</div>Placement Portal</div>
     <nav className="st-nav" aria-label="Main">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); setOppId(null); }}>{l}</button>)}</nav><div className="spacer" />
     <div className="row"><Avatar name={p.fullName} /><span className="small strong">{p.fullName}</span><button className="btn sm" onClick={signOut}>Sign out</button></div></header>
-    <main className="st-wrap">{oppId ? <OppDetail id={oppId} api={api} profile={p} back={() => setOppId(null)} onApplied={() => { me.reload(); }} />
+    <main className="st-wrap" id="main-content" tabIndex={-1}>{oppId ? <OppDetail id={oppId} api={api} profile={p} back={() => setOppId(null)} onApplied={() => { me.reload(); }} />
       : tab === 'dashboard' ? <Dashboard api={api} open={(id) => { setTab('opportunities'); setOppId(id); }} go={setTab} />
       : tab === 'opportunities' ? <Opps api={api} open={setOppId} />
       : tab === 'applications' ? <Applications api={api} />
@@ -54,7 +54,7 @@ function Opps({ api, open }: { api: Api; open(id: string): void }) {
   const d = useLoad(() => api.get(`/api/v1/student/opportunities?filter=${filter}${q ? `&q=${encodeURIComponent(q)}` : ''}`), [q, filter]);
   return <><div className="page-h"><div><h2>Opportunities</h2><div className="muted small">Only roles published by the placement team are listed.</div></div></div>
     <div className="row mb12"><input className="input" style={{ maxWidth: 320 }} placeholder="Search company, role or location" aria-label="Search opportunities" value={q} onChange={(e) => setQ(e.target.value)} />
-      <select className="select" style={{ maxWidth: 220 }} aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All opportunities</option><option value="eligible">I am eligible</option><option value="applied">Applied</option></select></div>
+      <select className="select" style={{ maxWidth: 220 }} aria-label="Filter" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">All opportunities</option><option value="eligible">I am eligible</option><option value="applied">Applied</option></select>{(q || filter !== 'all') && <button className="btn sm" onClick={() => { setQ(''); setFilter('all'); }}>Clear filters</button>}</div>
     {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : d.data.items.length === 0 ? <Empty title="No opportunities match" /> : d.data.items.map((o: any) => <div className="opp-card" key={o.id}>
       <div className="row between"><div><div className="strong" style={{ fontSize: 16 }}>{o.company}</div><div>{o.title}</div><div className="small muted">{EMP_LABEL[o.employmentType]} · {o.location} · {o.compensationLabel} · {o.openings} openings</div></div>
         <div className="right"><div className="small muted">Closes {fmtDate(o.deadline)}</div><div className="mt8">{o.applied ? <Badge tone="blue">Applied</Badge> : o.closed ? <Badge>Closed</Badge> : o.eligible ? <Badge tone="green">Eligible</Badge> : <Badge tone="amber">Not eligible</Badge>}</div></div></div>
@@ -115,7 +115,11 @@ function ProfilePage({ api, p, reload }: { api: Api; p: Profile; reload(): void 
   const upload = async () => { const f = file.current?.files?.[0]; if (!f) return t.fail(new Error('no file')); const fd = new FormData(); fd.append('docType', docType); fd.append('file', f); try { await api.upload('/api/v1/student/documents', fd); t.ok('Document uploaded'); if (file.current) file.current.value = ''; reload(); } catch (e) { t.fail(e); } };
   const view = async (id: string) => { try { const r = await api.get(`/api/v1/student/documents/${id}/url`); window.open(r.url.startsWith('http') ? r.url : `${api.base}${r.url}`, '_blank', 'noopener'); } catch (e) { t.fail(e); } };
   const remove = async (id: string) => { try { await api.del(`/api/v1/student/documents/${id}`); t.ok('Document removed'); reload(); } catch (e) { t.fail(e); } };
+  const hasResume = p.documents.some((x: any) => x.docType === 'resume');
+  const items: [string, number, boolean][] = [['Contact phone number', 25, !!p.phone], ['At least one skill', 25, p.skills.length > 0], ['Resume uploaded (PDF)', 35, hasResume], ['Career interest', 15, !!p.careerInterest]];
   return <><div className="page-h"><div><h2>Profile</h2></div><Ring pct={p.completion} /></div>
+    <div className="card mb12"><div className="card-h"><h3>Profile completion</h3></div><div className="hint mb8">Your academic details come from the university. Complete the rest to be able to apply.</div>
+      {items.map(([label, w, done]) => <div className="crit" key={label}><span className={done ? 'ok' : 'muted'} aria-hidden>{done ? '✓' : '○'}</span><div><div className="strong small">{label}</div><div className="xs muted">{done ? 'Done' : 'Still to do'} · {w}% of your profile</div></div></div>)}</div>
     <div className="grid c2"><div className="card"><div className="card-h"><h3>Academic record</h3></div><div className="hint mb8">Maintained by the university. Contact the placement office for corrections.</div>
       <dl className="kv"><dt>University ID</dt><dd>{p.universityId}</dd><dt>Department</dt><dd>{p.department}</dd><dt>Course</dt><dd>{p.course}</dd><dt>Graduation year</dt><dd>{p.graduationYear}</dd><dt>CGPA</dt><dd>{p.cgpa}</dd>
         <dt>Class 10 / 12</dt><dd>{p.class10Pct}% / {p.class12Pct}%</dd><dt>Backlogs</dt><dd>{p.activeBacklogs} active, {p.historicalBacklogs} historical</dd></dl></div>

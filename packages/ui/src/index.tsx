@@ -58,12 +58,40 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 // ---------- small components ----------
 export const Badge = ({ tone = 'gray', children }: { tone?: string; children: React.ReactNode }) => <span className={`badge ${tone}`}>{children}</span>;
 export const Empty = ({ title, children }: { title: string; children?: React.ReactNode }) => <div className="empty"><h4>{title}</h4><div className="small">{children}</div></div>;
+/** Open dialogs, topmost last. Only the topmost one reacts to the keyboard, so stacked dialogs behave. */
+const dialogStack: object[] = [];
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+/** Accessible dialog: moves focus in when it opens, keeps Tab inside it, closes on Escape and gives focus back to what opened it. */
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose(): void; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
-  useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
-  return <div className="ov" role="dialog" aria-modal="true" aria-label={title}><div className={`modal ${wide ? 'wide' : ''}`}>
+  const root = useRef<HTMLDivElement>(null); const close = useRef(onClose); close.current = onClose;
+  useEffect(() => {
+    const el = root.current; if (!el) return;
+    const token = {}; dialogStack.push(token); const opener = document.activeElement as HTMLElement | null;
+    const focusables = () => Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((n) => n.getClientRects().length > 0);
+    (el.querySelector<HTMLElement>('.m-b input:not([type=hidden]),.m-b select,.m-b textarea') ?? focusables().find((n) => !n.classList.contains('x')) ?? focusables()[0] ?? el).focus();
+    const key = (e: KeyboardEvent) => {
+      if (dialogStack[dialogStack.length - 1] !== token) return;
+      if (e.key === 'Escape') { e.preventDefault(); close.current(); return; }
+      if (e.key !== 'Tab') return;
+      const f = focusables(); if (!f.length) { e.preventDefault(); return; }
+      const first = f[0], last = f[f.length - 1], active = document.activeElement;
+      if (!el.contains(active)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && active === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
+    };
+    window.addEventListener('keydown', key);
+    return () => {
+      window.removeEventListener('keydown', key); dialogStack.splice(dialogStack.indexOf(token), 1); if (opener && document.contains(opener)) opener.focus();
+      // The control that opened the dialog may disappear once the action succeeds (for example Apply now). Never leave focus on nothing.
+      window.setTimeout(() => { const a = document.activeElement; if ((!a || a === document.body) && !dialogStack.length) document.getElementById('main-content')?.focus(); }, 400);
+    };
+  }, []);
+  return <div className="ov" role="dialog" aria-modal="true" aria-label={title}><div className={`modal ${wide ? 'wide' : ''}`} ref={root} tabIndex={-1}>
     <div className="m-h"><h3>{title}</h3><button className="x" aria-label="Close" onClick={onClose}>×</button></div>
     <div className="m-b">{children}</div>{footer && <div className="m-f">{footer}</div>}</div></div>;
 }
+/** First control on every page: lets keyboard users jump past the navigation to the page content. */
+export const SkipLink = () => <a className="skip" href="#main-content" onClick={(e) => { e.preventDefault(); document.getElementById('main-content')?.focus(); }}>Skip to main content</a>;
 export const Field = ({ label, hint, error, children, full }: { label: string; hint?: string; error?: string | null; children: React.ReactNode; full?: boolean }) =>
   <div className={`field ${full ? 'full' : ''}`}><label>{label}</label>{children}{hint && <div className="hint">{hint}</div>}{error && <div className="err-t" role="alert">{error}</div>}</div>;
 export const Avatar = ({ name, size }: { name: string; size?: 'lg' }) => {

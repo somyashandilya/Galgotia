@@ -21,6 +21,7 @@ Proposed merge order (verified 21 Dec 2026 by merging all 12 branches in this or
 | 12 | #12 | Accessibility pass | main |
 | 13 | #13 | `pnpm dev:all` one-command local startup | integration/stack |
 | 14 | #14 | Slack drive rounds, attendance, results, final selection; Home lists published and returned opportunities; full lifecycle test through Slack | integration/stack |
+| 15 | #15 | Wireframe gaps, dialog focus management, skip links, keyboard tests | #14 branch |
 
 After #11 and #12 are merged, `package.json` needs a trivial conflict resolution (both add entries next to the entries from #8). PRs based on another PR branch are retargeted to `main` when their base merges. Later work is stacked on `integration/stack` and will be rebased onto `main` once the above are merged.
 
@@ -35,13 +36,13 @@ After #11 and #12 are merged, `package.json` needs a trivial conflict resolution
 1. Placement drives: DONE in PRs #5 (database, API, tests) and #6 (Admin Console and Student Portal screens), awaiting review. Slack screens for rounds: DONE in PR #14. Not yet covered: drive round CSV export.
 2. Slack three-step opportunity editor with draft autosave: DONE in PR #7 (awaiting review). Slack drive round screens are in PR #14.
 3. OpenAPI documentation: DONE in PR #8 (awaiting review). Regenerate with `pnpm openapi` after any route change; a test fails if it is stale.
-4. Student Portal remaining items: audit each page against the wireframe and brief; announcements, drives and notifications completeness.
-5. Admin Console remaining items: visual hierarchy tree, unassigned coordinators, system configuration controls, lead transfer from the UI, compare each screen with the wireframe.
+4. Student Portal against the wireframe: DONE in PR #15 (screen-by-screen comparison; added the profile completion checklist and Clear filters; everything else in the wireframe was already present, including eligibility breakdown, documents, applications timeline, drives and rounds). Differences that are deliberate: the wireframe's Demo role switcher and Advance stage buttons are prototype-only.
+5. Admin Console against the wireframe: DONE in PR #15 (added Overview leads by department and team, the reporting hierarchy tree, Unassigned coordinators with assignment). Wireframe screens User Directory plus Role Assignment, Team Configuration plus Hierarchy, Permissions and System configuration are covered by Users, Teams and hierarchy, Roles and permissions and Settings. Still open: lead transfer from the UI exists under Users; no further wireframe gaps known.
 6. Notifications completeness: DONE in PR #9 (found and fixed the missing user assignment notice).
 7. Audit completeness: DONE in PR #9.
 8. Full lifecycle end-to-end tests: DONE in PR #10 for return, rejection, privacy and role boundaries. Remaining: re-point applicant steps to the UI once #2 merges; the Slack-driven lifecycle run is DONE in PR #14.
 9. Local Slack event simulator and worker file sink: DONE in PR #11. One-command local startup `pnpm dev:all`: DONE (see `docs/local-development.md`; unit-tested guards, start and stop verified by hand on 21 Dec 2026). Slack-driven lifecycle test on the simulator: DONE in PR #14.
-10. Accessibility: automated axe WCAG 2.1 A/AA checks on every screen plus contrast and focus fixes are DONE in PR #12. Manual keyboard and screen reader testing is still pending. University SSO adapter interface (placeholder remains until official details exist) and load check are still to do.
+10. Accessibility: automated axe WCAG 2.1 A/AA checks on every screen plus contrast and focus fixes are DONE in PR #12. Keyboard behaviour is covered by real key-press browser tests in PR #15 (skip link, Tab and Enter navigation, dialog focus trap, Escape, focus return, keyboard-only apply); this found and fixed dialogs that did not take or return focus. Screen reader testing by a person is still pending. University SSO adapter interface (placeholder remains until official details exist) and load check are still to do.
 
 ## Blocked (needs credentials or access; none of these is verified live)
 | Item | Needs |

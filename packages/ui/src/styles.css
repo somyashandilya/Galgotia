@@ -296,3 +296,5 @@ button.chip{cursor:pointer}
 .btn:focus-visible,.nav-i:focus-visible,.lnk:focus-visible,.input:focus-visible,.select:focus-visible,.textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 @media (max-width:900px){.grid.c2-1{grid-template-columns:1fr}}
 .st-nav button{white-space:nowrap}
+
+.skip{position:absolute;left:-9999px;top:8px;z-index:200;background:#fff;color:var(--navy);border:2px solid var(--blue);border-radius:6px;padding:8px 14px;font-weight:600}.skip:focus{left:8px}
