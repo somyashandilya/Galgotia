@@ -229,7 +229,7 @@ const ROUND_KINDS: [string, string][] = [['aptitude', 'Aptitude test'], ['group_
 const toLocalInput = (v?: string | null) => (v ? new Date(new Date(v).getTime() - new Date(v).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
 
 function Rounds({ id, me, api }: { id: string; me: Me; api: Api }) {
-  const t = useToast(); const [tick, setTick] = useState(0); const d = useLoad(() => api.get(`/api/v1/opportunities/${id}/rounds`), [id, tick]);
+  const t = useToast(); const exportCsv = useCsvExport(api); const [tick, setTick] = useState(0); const d = useLoad(() => api.get(`/api/v1/opportunities/${id}/rounds`), [id, tick]);
   const [form, setForm] = useState<any>(null); const [sel, setSel] = useState<string[]>([]);
   const can = me.role !== 'manager';
   const run = async (fn: () => Promise<unknown>, msg: string) => { try { await fn(); t.ok(msg); setTick((x) => x + 1); } catch (e) { t.fail(e); } };
@@ -240,7 +240,7 @@ function Rounds({ id, me, api }: { id: string; me: Me; api: Api }) {
   const rounds: any[] = d.data?.rounds ?? []; const last = rounds[rounds.length - 1]; const finalized = d.data?.finalized;
   const canFinalize = can && !finalized && rounds.length > 0 && rounds.every((r) => r.status === 'completed');
   const finalists = canFinalize ? last.participants.filter((p: any) => p.result === 'passed') : [];
-  return <><div className="row between mt16 mb8"><h4>Drive rounds</h4>{can && !finalized && <button className="btn sm" onClick={() => setForm({ name: '', kind: 'aptitude', venue: '', scheduledAt: '' })}>Add round</button>}</div>
+  return <><div className="row between mt16 mb8"><h4>Drive rounds</h4><div className="row">{d.data && d.data.rounds.length > 0 && <button className="btn sm" onClick={() => exportCsv(`/api/v1/exports/drive-rounds?opportunityId=${id}`)}>Export CSV</button>}{can && !finalized && <button className="btn sm" onClick={() => setForm({ name: '', kind: 'aptitude', venue: '', scheduledAt: '' })}>Add round</button>}</div></div>
     {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : rounds.length === 0 ? <div className="muted small">No rounds set up yet.</div> :
       rounds.map((r) => <div className="card mb12" key={r.id} data-testid={`round-${r.seq}`}>
         <div className="row between"><div><span className="strong">Round {r.seq}: {r.name}</span> <Badge tone={r.status === 'completed' ? 'green' : r.status === 'open' ? 'blue' : 'gray'}>{r.status === 'planned' ? 'Planned' : r.status === 'open' ? 'Open' : 'Completed'}</Badge>

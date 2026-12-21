@@ -24,6 +24,8 @@ Proposed merge order (verified 21 Dec 2026 by merging all 12 branches in this or
 | 15 | #15 | Wireframe gaps, dialog focus management, skip links, keyboard tests | #14 branch |
 | 16 | #16 | Student administration (directory, record, activate or deactivate) and audited CSV exports | #15 branch |
 | 17 | #17 | Schema audit: 13 missing foreign key indexes (migration 0018) and a schema hygiene test | #16 branch |
+| 18 | #18 | Deployment guide and readiness list (documentation only) | #17 branch |
+| 19 | #19 | Drive round CSV export (attendance and results), migration 0019 | #18 branch |
 
 After #11 and #12 are merged, `package.json` needs a trivial conflict resolution (both add entries next to the entries from #8). PRs based on another PR branch are retargeted to `main` when their base merges. Later work is stacked on `integration/stack` and will be rebased onto `main` once the above are merged.
 
@@ -35,7 +37,7 @@ After #11 and #12 are merged, `package.json` needs a trivial conflict resolution
 - GitHub repository and CI (verified live on GitHub Actions).
 
 ## Pending, in priority order
-1. Placement drives: DONE in PRs #5 (database, API, tests) and #6 (Admin Console and Student Portal screens), awaiting review. Slack screens for rounds: DONE in PR #14. Not yet covered: drive round CSV export. Applicant, lead, student and department report CSV exports are DONE in PR #16.
+1. Placement drives: DONE in PRs #5 (database, API, tests) and #6 (Admin Console and Student Portal screens), awaiting review. Slack screens for rounds: DONE in PR #14. Applicant, lead, student and department report CSV exports are DONE in PR #16; the drive round export is DONE in PR #19.
 2. Slack three-step opportunity editor with draft autosave: DONE in PR #7 (awaiting review). Slack drive round screens are in PR #14.
 3. OpenAPI documentation: DONE in PR #8 (awaiting review). Regenerate with `pnpm openapi` after any route change; a test fails if it is stale.
 4. Student Portal against the wireframe: DONE in PR #15 (screen-by-screen comparison; added the profile completion checklist and Clear filters; everything else in the wireframe was already present, including eligibility breakdown, documents, applications timeline, drives and rounds). Differences that are deliberate: the wireframe's Demo role switcher and Advance stage buttons are prototype-only.

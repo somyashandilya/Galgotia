@@ -3903,6 +3903,47 @@
         }
       }
     },
+    "/api/v1/exports/drive-rounds": {
+      "get": {
+        "tags": [
+          "Exports"
+        ],
+        "summary": "Drive rounds with attendance and results for one opportunity as CSV. Audited",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_exports_drive_rounds",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "opportunityId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exports/leads": {
       "get": {
         "tags": [

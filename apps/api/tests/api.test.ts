@@ -313,4 +313,17 @@ describe('student administration and CSV exports', () => {
     expect(hidden.status).toBe(404); expect(hidden.body.error).toEqual(missing.body.error);
     expect((await call('coordinator.a', 'GET', '/api/v1/exports/applicants')).status).toBe(422);
   });
+  it('drive round exports list attendance and results, respect scope, and are audited', async () => {
+    const opp = (await pool.query(`select id from app.opportunities where code = 'OPP-101'`)).rows[0].id;
+    const n = Number((await pool.query(`select count(*)::int n from app.drive_round_participants p join app.drive_rounds r on r.id = p.round_id join app.drives d on d.id = r.drive_id where d.opportunity_id = $1`, [opp])).rows[0].n);
+    const ok = await call('coordinator.a', 'GET', `/api/v1/exports/drive-rounds?opportunityId=${opp}`);
+    expect(ok.status).toBe(200); expect(ok.body.trim().split('\r\n').length).toBe(n + 1);
+    expect(ok.body.split('\r\n')[0]).toBe('"Round","Round name","Kind","Scheduled","Venue","Round status","University ID","Student","Attended","Result"');
+    expect((await call('manager.test', 'GET', `/api/v1/exports/drive-rounds?opportunityId=${opp}`)).status).toBe(200);
+    const hidden = await call('coordinator.b', 'GET', `/api/v1/exports/drive-rounds?opportunityId=${opp}`);
+    expect(hidden.status).toBe(404);
+    expect((await call('ananya.verma', 'GET', `/api/v1/exports/drive-rounds?opportunityId=${opp}`)).status).toBe(403);
+    expect(((await call('somya.sharma', 'GET', '/api/v1/admin/audit?q=export.drive-rounds')).body.items as any[]).length).toBe(2);
+  });
 });
+

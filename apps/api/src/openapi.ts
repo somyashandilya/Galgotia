@@ -111,6 +111,7 @@ export const ROUTES: Record<string, Entry> = {
   'POST /api/v1/admin/students/:id/status': R('Admin', 'staff', 'Activate or deactivate a student. A deactivated student cannot sign in; applications are kept. Requires manageUsers', K.studentStatusInput),
   'GET /api/v1/exports/leads': R('Exports', 'staff', 'Leads as CSV, limited to what the caller can see. Audited'),
   'GET /api/v1/exports/applicants': R('Exports', 'staff', 'Applicants of one opportunity as CSV. Audited', undefined, { query: ['opportunityId'] }),
+  'GET /api/v1/exports/drive-rounds': R('Exports', 'staff', 'Drive rounds with attendance and results for one opportunity as CSV. Audited', undefined, { query: ['opportunityId'] }),
   'GET /api/v1/exports/students': R('Exports', 'staff', 'Student directory as CSV. Requires viewManagement or manageUsers. Audited', undefined, { query: ['q', 'departmentId', 'graduationYear', 'status'] }),
   'GET /api/v1/exports/reports/department-progress': R('Exports', 'staff', 'Department progress report as CSV. Audited'),
   'POST /api/v1/admin/announcements': R('Admin', 'staff', 'Publish an announcement', K.announcementInput),

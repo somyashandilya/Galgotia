@@ -43,6 +43,20 @@ export function registerExportRoutes(x: Ctx) {
     return send(reply, `applicants-${stamp()}.csv`, csv);
   });
 
+  app.get(`${P}/drive-rounds`, async (req, reply) => {
+    x.staffOnly(req); const { opportunityId } = x.parse(z.object({ opportunityId: z.string().uuid() }), req.query);
+    const csv = await x.db(req, async (c) => {
+      // fn_drive_rounds applies the same scope rules as the screens and answers NOT_FOUND for missing and hidden opportunities alike.
+      const d = (await one(c, `select app.fn_drive_rounds($1) as r`, [opportunityId])).r as { rounds: any[] };
+      const rows = d.rounds.flatMap((r) => r.participants.map((p: any) => ({ seq: r.seq, round: r.name, kind: r.kind, scheduledAt: r.scheduledAt, venue: r.venue, roundStatus: r.status,
+        universityId: p.universityId, studentName: p.studentName, attended: p.attended == null ? '' : p.attended ? 'Yes' : 'No', result: p.result ?? '' })));
+      await c.query(`select app.fn_record_export('drive-rounds', $1)`, [rows.length]);
+      return toCsv([{ key: 'seq', label: 'Round' }, { key: 'round', label: 'Round name' }, { key: 'kind', label: 'Kind' }, { key: 'scheduledAt', label: 'Scheduled' }, { key: 'venue', label: 'Venue' }, { key: 'roundStatus', label: 'Round status' },
+        { key: 'universityId', label: 'University ID' }, { key: 'studentName', label: 'Student' }, { key: 'attended', label: 'Attended' }, { key: 'result', label: 'Result' }], rows);
+    });
+    return send(reply, `drive-rounds-${stamp()}.csv`, csv);
+  });
+
   app.get(`${P}/students`, async (req, reply) => {
     x.staffOnly(req); const q = x.parse(z.object({ q: z.string().max(100).optional(), departmentId: z.string().uuid().optional(), graduationYear: z.coerce.number().int().optional(), status: z.enum(['active', 'inactive']).optional() }), req.query);
     const csv = await x.db(req, async (c) => {
