@@ -1,0 +1,161 @@
+name: release
+# Production release. Manual only. Runs on GitHub's network, so it can reach Supabase, Render and Vercel.
+# STATUS: written and linted, NOT yet run against the real services. Every step that needs a credential stops with a clear
+# message when the credential is missing. Nothing here imports student data and nothing loads seed data.
+#
+# All credentials live in the GitHub environment named "production" (Settings > Environments > production), never in the
+# repository. Add the owner as a required reviewer of that environment so every run waits for an explicit approval.
+#
+# Secrets (environment "production"):   DATABASE_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY,
+#                                       RENDER_DEPLOY_HOOK_API, RENDER_DEPLOY_HOOK_SLACK, RENDER_DEPLOY_HOOK_WORKER, VERCEL_TOKEN
+# Variables (environment "production"): SUPABASE_PROJECT_REF, API_BASE_URL, SLACK_BASE_URL, STUDENT_PORTAL_URL, ADMIN_CONSOLE_URL,
+#                                       VERCEL_ORG_ID, VERCEL_PROJECT_ID_STUDENT, VERCEL_PROJECT_ID_ADMIN
+#
+# scope:  plan      list the migrations that would run and check access. Changes nothing. (default)
+#         database  apply pending migrations, run the read-only security check, make sure the private bucket exists
+#         services  deploy API, Slack app and worker on Render and both frontends on Vercel, wait for health, run smoke checks
+#         full      database, then services
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit to release. Must be on main and have a passing CI run.
+        default: main
+        required: true
+      scope:
+        description: What to do
+        type: choice
+        options: [plan, database, services, full]
+        default: plan
+permissions:
+  contents: read
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 60
+    env:
+      SCOPE: ${{ inputs.scope }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      EXPECTED_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      GU_ENV: production
+      GH_TOKEN: ${{ github.token }}
+      RENDER_DEPLOY_HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_API }}
+      RENDER_DEPLOY_HOOK_SLACK: ${{ secrets.RENDER_DEPLOY_HOOK_SLACK }}
+      RENDER_DEPLOY_HOOK_WORKER: ${{ secrets.RENDER_DEPLOY_HOOK_WORKER }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      API_BASE_URL: ${{ vars.API_BASE_URL }}
+      SLACK_BASE_URL: ${{ vars.SLACK_BASE_URL }}
+      STUDENT_PORTAL_URL: ${{ vars.STUDENT_PORTAL_URL }}
+      ADMIN_CONSOLE_URL: ${{ vars.ADMIN_CONSOLE_URL }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref }}", fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Resolve the commit and check it is releasable
+        id: rev
+        run: |
+          sha="$(git rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "releasing $sha"
+          git fetch -q origin main
+          git merge-base --is-ancestor "$sha" origin/main || { echo "REFUSED: $sha is not on main. Merge the work through the normal approved process first."; exit 1; }
+          state="$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs" --jq '[.check_runs[] | select(.name=="verify")] | map(.conclusion) | first // "none"')"
+          [ "$state" = "success" ] || { echo "REFUSED: the ci job 'verify' for $sha is '$state', not 'success'"; exit 1; }
+          echo "ci verify: success"
+
+      - name: Check that the environment holds what this scope needs (names only, values never printed)
+        env:
+          VERCEL_PROJECT_ID_STUDENT: ${{ vars.VERCEL_PROJECT_ID_STUDENT }}
+          VERCEL_PROJECT_ID_ADMIN: ${{ vars.VERCEL_PROJECT_ID_ADMIN }}
+        run: |
+          missing=0
+          need() { for n in "$@"; do if [ -n "${!n:-}" ]; then echo "  $n: present"; else echo "  $n: MISSING"; missing=1; fi; done; }
+          echo "database access:"; need DATABASE_URL SUPABASE_URL SUPABASE_SERVICE_ROLE_KEY EXPECTED_PROJECT_REF
+          if [ "$SCOPE" = services ] || [ "$SCOPE" = full ]; then
+            echo "service deployment:"
+            need RENDER_DEPLOY_HOOK_API RENDER_DEPLOY_HOOK_SLACK RENDER_DEPLOY_HOOK_WORKER VERCEL_TOKEN API_BASE_URL SLACK_BASE_URL STUDENT_PORTAL_URL ADMIN_CONSOLE_URL VERCEL_ORG_ID VERCEL_PROJECT_ID_STUDENT VERCEL_PROJECT_ID_ADMIN
+          fi
+          [ "$missing" = 0 ] || { echo "BLOCKED: configure the missing items in Settings > Environments > production (see docs/access-checklist.md)"; exit 1; }
+          ref="$(echo "$SUPABASE_URL" | sed -E 's#^https://([^.]+)\.supabase\.co/?$#\1#')"
+          [ "$ref" = "$EXPECTED_PROJECT_REF" ] || { echo "REFUSED: SUPABASE_URL does not match the SUPABASE_PROJECT_REF variable"; exit 1; }
+          case "$DATABASE_URL" in *"$EXPECTED_PROJECT_REF"*) echo "DATABASE_URL targets the expected project";; *) echo "REFUSED: DATABASE_URL does not contain the expected project ref"; exit 1;; esac
+          case "$API_BASE_URL$SLACK_BASE_URL$STUDENT_PORTAL_URL$ADMIN_CONSOLE_URL" in *http://*) echo "REFUSED: production URLs must be https"; exit 1;; esac
+
+      - name: Plan, list the migrations that would run (read-only)
+        run: scripts/migrate.sh --plan
+
+      - name: Apply pending migrations (never drops, never seeds)
+        if: ${{ inputs.scope == 'database' || inputs.scope == 'full' }}
+        run: scripts/migrate.sh
+
+      - name: Read-only security verification of the database
+        if: ${{ inputs.scope == 'database' || inputs.scope == 'full' }}
+        run: scripts/verify-db.sh
+
+      - name: Make sure the private document bucket exists (no users are created)
+        if: ${{ inputs.scope == 'database' || inputs.scope == 'full' }}
+        run: node scripts/supabase-setup.mjs --bucket-only
+
+      - name: Deploy API, Slack app and worker on Render
+        if: ${{ inputs.scope == 'services' || inputs.scope == 'full' }}
+        env:
+          SHA: ${{ steps.rev.outputs.sha }}
+        run: |
+          # A deploy hook builds the given commit. The hook URL contains a key, so it is a secret and is never printed.
+          trigger() { code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST "$1&ref=$SHA" 2>/dev/null || true)"; echo "$2: deploy hook answered $code"; case "$code" in 2??) ;; *) return 1;; esac; }
+          trigger "$RENDER_DEPLOY_HOOK_API" api
+          trigger "$RENDER_DEPLOY_HOOK_SLACK" slack
+          trigger "$RENDER_DEPLOY_HOOK_WORKER" worker
+          echo "The worker has no health endpoint; this run can only confirm that its deploy was started."
+
+      - name: Wait until the API and Slack app report this commit
+        if: ${{ inputs.scope == 'services' || inputs.scope == 'full' }}
+        env:
+          SHA: ${{ steps.rev.outputs.sha }}
+        run: |
+          node scripts/wait-for-deploy.mjs --url "$API_BASE_URL/healthz" --commit "$SHA" --timeout 900
+          node scripts/wait-for-deploy.mjs --url "$SLACK_BASE_URL/healthz" --commit "$SHA" --timeout 900
+
+      - name: Deploy the Student Portal to Vercel
+        if: ${{ inputs.scope == 'services' || inputs.scope == 'full' }}
+        env:
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID_STUDENT }}
+        run: |
+          # The Vercel project must have its Root Directory set to apps/student-portal with "include files outside of the root directory" on.
+          # Frontend variables (VITE_API_URL, VITE_AUTH_MODE, VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY) are set in the Vercel project.
+          npx --yes vercel@52 pull --yes --environment=production --token "$VERCEL_TOKEN"
+          npx --yes vercel@52 build --prod --token "$VERCEL_TOKEN"
+          npx --yes vercel@52 deploy --prebuilt --prod --token "$VERCEL_TOKEN" > /dev/null
+          echo "student portal deployed"
+
+      - name: Deploy the Admin Console to Vercel
+        if: ${{ inputs.scope == 'services' || inputs.scope == 'full' }}
+        env:
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID_ADMIN }}
+        run: |
+          rm -rf .vercel
+          npx --yes vercel@52 pull --yes --environment=production --token "$VERCEL_TOKEN"
+          npx --yes vercel@52 build --prod --token "$VERCEL_TOKEN"
+          npx --yes vercel@52 deploy --prebuilt --prod --token "$VERCEL_TOKEN" > /dev/null
+          echo "admin console deployed"
+
+      - name: Production smoke checks (read-only)
+        if: ${{ inputs.scope == 'services' || inputs.scope == 'full' }}
+        run: node scripts/prod-smoke.mjs --api "$API_BASE_URL" --student "$STUDENT_PORTAL_URL" --admin "$ADMIN_CONSOLE_URL"
+
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          {
+            echo "### Release ${{ steps.rev.outputs.sha }}"
+            echo "scope: $SCOPE, result: ${{ job.status }}"
+          } >> "$GITHUB_STEP_SUMMARY"

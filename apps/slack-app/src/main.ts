@@ -9,7 +9,7 @@ const socketMode = !!cfg.SLACK_APP_TOKEN;
 const app = new App({
   token: cfg.SLACK_BOT_TOKEN, ...(socketMode ? { socketMode: true, appToken: cfg.SLACK_APP_TOKEN } : { signingSecret: cfg.SLACK_SIGNING_SECRET }),
   logLevel: LogLevel.INFO, port: cfg.PORT,
-  customRoutes: [{ path: '/healthz', method: ['GET'], handler: (_req: any, res: any) => { res.writeHead(200); res.end('ok'); } }],
+  customRoutes: [{ path: '/healthz', method: ['GET'], handler: (_req: any, res: any) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, commit: process.env.RENDER_GIT_COMMIT ?? null })); } }],
 });
 registerHandlers(app, { api: new PlacementApi(cfg.API_URL, cfg.SLACK_SERVICE_SECRET) });
 

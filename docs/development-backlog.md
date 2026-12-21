@@ -59,14 +59,20 @@ After #11 and #12 are merged, `package.json` needs a trivial conflict resolution
 15. Load test: DONE in PR #20 (`pnpm load`, `scripts/load-test.mjs`). Local PostgreSQL, 3,014 students, 250 simulated students plus 5 staff at a human pace for 45 s: 11,377 requests, 246 per second, 0 failures, worst 95th percentile 57 ms. Limits: lead and opportunity tables are seed-sized, only reads are load tested, and the API and database shared one machine. Concurrent writes are covered by tests (ten parallel applications create one; four parallel approvals record one decision). The API's own per-user rate limit (120 a minute) held.
 16. Access checklist and business decisions: prepared in `docs/access-checklist.md` and `docs/decisions.md`. Production smoke checks: `scripts/prod-smoke.mjs` and the manual `production-smoke.yml` workflow, tested locally against a development API for the API-side checks only. The page and header checks against Vercel have not been run.
 
+17. Flaky browser tests fixed at the root, not with a longer timeout: the busiest test identities used about 105 of the API's 120 requests per minute, so a slower run got 429 and pages silently failed to load. `RATE_LIMIT_PER_MINUTE` is now configurable (default 120, unchanged for production), the e2e API uses 600, `apps/api/tests/rate-limit.test.ts` proves the limit still works, and CI uploads `test-results` when a browser test fails. Three further full runs under saturated CPU passed 47 of 47. DONE in PR #20.
+18. Token verification hardening: one cached JWKS key set per URL (it was created on every request), asymmetric algorithms pinned when JWKS is used, optional `JWT_ISSUER`, tests in `apps/api/tests/auth.test.ts` against a local key server. The Slack app now listens on `PORT`. `/healthz` on the API and Slack app reports the deployed commit. DONE in PR #20, untested against Supabase.
+19. Release workflow: `.github/workflows/release.yml` (scopes plan, database, services, full), `scripts/migrate.sh --plan`, `--seed` refused when `GU_ENV=production`, `scripts/supabase-setup.mjs --bucket-only`, `scripts/wait-for-deploy.mjs`. Guard logic tested locally with fake values and the workflow passes actionlint. NOT run against real services: BLOCKED below.
+
 ## Blocked (needs credentials or access; none of these is verified live)
 | Item | Needs |
 |---|---|
-| Supabase migrations, security check, private bucket, Auth users | `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` visible to the `integration` workflow (they are not: the job sees only `github_token`) or a connected browser |
-| Slack live tests in galgotias1, Socket Mode, role tests | `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_SIGNING_SECRET`, real staff emails |
-| Render (API, Slack, worker) | `RENDER_API_KEY` and network access to `api.render.com` |
-| Vercel (Student Portal, Admin Console) | `VERCEL_TOKEN` and network access to `api.vercel.com` |
-| Production end-to-end tests and health checks | All of the above |
+| Merging the 20 PRs | The owner's approval in this session or the owner merging through GitHub. The merge call was refused by the session's permission mode and is not retried |
+| Supabase migrations, security check, private bucket | Secrets `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and variable `SUPABASE_PROJECT_REF` in the `production` environment (and the three secrets visible to `integration`, where the job currently sees only `github_token`) |
+| Slack live tests in galgotias1, role tests | `SLACK_BOT_TOKEN`, `SLACK_APP_TOKEN`, `SLACK_SIGNING_SECRET`, manifest applied, real staff emails |
+| Render (API, Slack, worker) | Blueprint created in the account, its secrets, and the three deploy hook URLs plus two service URLs in the `production` environment |
+| Vercel (Student Portal, Admin Console) | Two projects imported, `VERCEL_TOKEN`, org and project ids and the two URLs in the `production` environment |
+| Production end-to-end tests and health checks | All of the above, then `release.yml` with scope `full` |
+| Real student data | Not started and not to be: the university's data source and privacy requirements are open (`docs/decisions.md`). Production import is disabled in code |
 
 ## Test record
-20 Dec 2026, local PostgreSQL 16 with PRs 1 to 3 combined: lint, typecheck, build and secret scan pass, 87 unit and integration tests pass, 21 browser tests pass. CI passes on each PR branch.
+21 Dec 2026, local PostgreSQL 16, whole stack (PR #20 branch): lint and typecheck clean, secret scan pass, 158 unit, database and API tests pass, 47 browser tests pass (three consecutive full runs under saturated CPU after the rate-limit fix). Local load test: 3,014 students, 250 simulated students plus 5 staff for 45 s, 11,377 requests, no failures, worst p95 57 ms. Workflows pass actionlint. CI passes on each PR branch; PR #20 is re-checked after this change.

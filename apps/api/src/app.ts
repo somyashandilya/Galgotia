@@ -99,7 +99,8 @@ export async function buildApp(opts: { pool: pg.Pool; cfg: Config; storage?: Sto
     },
   };
 
-  app.get('/healthz', async () => ({ ok: true }));
+  // RENDER_GIT_COMMIT is set by Render; the release workflow compares it with the commit it deployed. null when run elsewhere.
+  app.get('/healthz', async () => ({ ok: true, commit: process.env.RENDER_GIT_COMMIT ?? null }));
   app.get('/api/v1/auth/providers', async () => ({
     providers: [
       { id: 'password', label: 'Email and password', enabled: true },

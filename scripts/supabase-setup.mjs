@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: KEY, DATABASE_URL, EXPECTED_PROJECT_REF } = process.env;
-for (const [k, v] of Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: KEY, DATABASE_URL })) if (!v) { console.error(`missing ${k}`); process.exit(2); }
+for (const [k, v] of Object.entries({ SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: KEY, ...(process.argv.includes('--bucket-only') ? {} : { DATABASE_URL }) })) if (!v) { console.error(`missing ${k}`); process.exit(2); }
 const url = new URL(SUPABASE_URL);
 const ref = url.hostname.endsWith('.supabase.co') ? url.hostname.split('.')[0] : null;
 if (EXPECTED_PROJECT_REF && ref !== EXPECTED_PROJECT_REF) { console.error(`project ref mismatch: expected ${EXPECTED_PROJECT_REF}, got ${ref}`); process.exit(2); }
@@ -26,6 +26,9 @@ if (r.status === 200) {
   if (!r.ok) { console.error(`bucket create failed: ${r.status}`); process.exit(3); }
   console.log(`bucket ${BUCKET}: created, private, PDF only, 5 MB`);
 }
+
+// --bucket-only: production. The bucket is created, no users are created, no identity is read from the database.
+if (process.argv.includes('--bucket-only')) { console.log('auth users: skipped (--bucket-only)'); process.exit(0); }
 
 // 2. synthetic auth users (ids equal app ids)
 const rows = [...sql(`select id, email from app.app_users`), ...sql(`select id, email from app.students`)];
