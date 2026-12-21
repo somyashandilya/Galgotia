@@ -146,38 +146,53 @@ export function oppDetailView(o: any, me: Me) {
   if (acts.length) b.push({ type: 'actions', elements: acts });
   return modal('opp_detail_modal', o.code, b, null);
 }
-export function oppEditView(o: any, lk: Lookups) {
-  const c = o.criteria ?? {}; const depts = lk.departments.filter((d) => d.active).map((d) => opt(d.name, d.id));
-  const init = (v: unknown) => (v === null || v === undefined ? {} : { initial_value: String(v) });
-  const selected = depts.filter((d) => (c.departmentIds ?? []).includes(d.value));
-  return modal('opp_edit_modal', 'Edit opportunity', [
-    input('title', 'Title', { ...text(undefined, false, 300), ...init(o.title) }, false),
-    input('employment', 'Employment type', { type: 'static_select', options: EMPLOYMENT.map(([v, l]) => opt(l, v)), initial_option: opt(EMPLOYMENT.find(([v]) => v === o.employmentType)?.[1] ?? 'Full-time', o.employmentType ?? 'full_time') }, false),
-    input('jd', 'Job description', { ...text(undefined, true, 3000), ...init(o.jd) }),
-    input('location', 'Location', { ...text(undefined, false, 200), ...init(o.location) }), input('compensation', 'Compensation', { ...text(undefined, false, 100), ...init(o.compensationLabel) }),
-    input('openings', 'Openings', { type: 'number_input', is_decimal_allowed: false, min_value: '1', ...(o.openings ? { initial_value: String(o.openings) } : {}) }),
-    input('deadline', 'Application deadline', { type: 'datepicker', ...(o.deadline ? { initial_date: String(o.deadline).slice(0, 10) } : {}) }),
-    input('departments', 'Eligible departments', { type: 'multi_static_select', options: depts, ...(selected.length ? { initial_options: selected } : {}) }),
-    input('cgpa', 'Minimum CGPA', { type: 'number_input', is_decimal_allowed: true, min_value: '0', max_value: '10', ...(c.minCgpa != null ? { initial_value: String(c.minCgpa) } : {}) }),
-    input('c10', 'Class 10 minimum %', { type: 'number_input', is_decimal_allowed: true, min_value: '0', max_value: '100', ...(c.class10Min != null ? { initial_value: String(c.class10Min) } : {}) }),
-    input('c12', 'Class 12 minimum %', { type: 'number_input', is_decimal_allowed: true, min_value: '0', max_value: '100', ...(c.class12Min != null ? { initial_value: String(c.class12Min) } : {}) }),
-    input('active_backlogs', 'Maximum active backlogs', { type: 'number_input', is_decimal_allowed: false, min_value: '0', ...(c.maxActiveBacklogs != null ? { initial_value: String(c.maxActiveBacklogs) } : {}) }),
-    input('hist_backlogs', 'Maximum historical backlogs', { type: 'number_input', is_decimal_allowed: false, min_value: '0', ...(c.maxHistoricalBacklogs != null ? { initial_value: String(c.maxHistoricalBacklogs) } : {}) }),
-    input('grad_year', 'Graduation year', { type: 'number_input', is_decimal_allowed: false, min_value: '2000', max_value: '2100', ...(c.graduationYear != null ? { initial_value: String(c.graduationYear) } : {}) }),
-    input('skills', 'Required skills (comma separated, informational)', { ...text(undefined, false, 500), ...init((c.requiredSkills ?? []).join(', ') || null) }),
-    input('additional', 'Additional criteria (informational)', { ...text(undefined, true, 1000), ...init(c.additionalCriteria) }),
-    md('Courses and required documents can be adjusted in the Admin Console. By default every course of the chosen departments is eligible.'),
-  ], 'Save', { id: o.id, version: o.version });
+// Three-step opportunity editor. Each step saves to the draft when the user moves on, goes back or closes the modal.
+export const OPP_STEPS = 3;
+const STEP_TITLE = ['Step 1 of 3: Role', 'Step 2 of 3: Eligibility', 'Step 3 of 3: Review'];
+export function oppStepView(o: any, lk: Lookups, step: 1 | 2 | 3, missing: string[] = []) {
+  const c = o.criteria ?? {}; const init = (v: unknown) => (v === null || v === undefined ? {} : { initial_value: String(v) });
+  const num = (v: unknown, extra: Block) => ({ ...extra, ...(v != null ? { initial_value: String(v) } : {}) });
+  let blocks: Block[] = [];
+  if (step === 1) {
+    blocks = [
+      input('title', 'Title', { ...text(undefined, false, 300), ...init(o.title) }, false),
+      input('employment', 'Employment type', { type: 'static_select', options: EMPLOYMENT.map(([v, l]) => opt(l, v)), initial_option: opt(EMPLOYMENT.find(([v]) => v === o.employmentType)?.[1] ?? 'Full-time', o.employmentType ?? 'full_time') }),
+      input('jd', 'Job description', { ...text(undefined, true, 3000), ...init(o.jd) }),
+      input('location', 'Location', { ...text(undefined, false, 200), ...init(o.location) }), input('compensation', 'Compensation', { ...text(undefined, false, 100), ...init(o.compensationLabel) }),
+      input('openings', 'Openings', num(o.openings, { type: 'number_input', is_decimal_allowed: false, min_value: '1' })),
+      input('deadline', 'Application deadline', { type: 'datepicker', ...(o.deadline ? { initial_date: String(o.deadline).slice(0, 10) } : {}) }),
+    ];
+  } else if (step === 2) {
+    const depts = lk.departments.filter((d) => d.active).map((d) => opt(d.name, d.id)); const selected = depts.filter((d) => (c.departmentIds ?? []).includes(d.value));
+    blocks = [
+      input('departments', 'Eligible departments', { type: 'multi_static_select', options: depts, ...(selected.length ? { initial_options: selected } : {}) }),
+      input('cgpa', 'Minimum CGPA', num(c.minCgpa, { type: 'number_input', is_decimal_allowed: true, min_value: '0', max_value: '10' })),
+      input('c10', 'Class 10 minimum %', num(c.class10Min, { type: 'number_input', is_decimal_allowed: true, min_value: '0', max_value: '100' })),
+      input('c12', 'Class 12 minimum %', num(c.class12Min, { type: 'number_input', is_decimal_allowed: true, min_value: '0', max_value: '100' })),
+      input('active_backlogs', 'Maximum active backlogs', num(c.maxActiveBacklogs, { type: 'number_input', is_decimal_allowed: false, min_value: '0' })),
+      input('hist_backlogs', 'Maximum historical backlogs', num(c.maxHistoricalBacklogs, { type: 'number_input', is_decimal_allowed: false, min_value: '0' })),
+      input('grad_year', 'Graduation year', num(c.graduationYear, { type: 'number_input', is_decimal_allowed: false, min_value: '2000', max_value: '2100' })),
+      md('By default every course of the chosen departments is eligible. Courses and required documents can be adjusted in the Admin Console.'),
+    ];
+  } else {
+    blocks = [
+      input('skills', 'Required skills (comma separated, informational)', { ...text(undefined, false, 500), ...init((c.requiredSkills ?? []).join(', ') || null) }),
+      input('additional', 'Additional criteria (informational)', { ...text(undefined, true, 1000), ...init(c.additionalCriteria) }),
+      md(`*${o.title || 'Untitled'}*\n${[o.location, o.compensationLabel, o.openings ? `${o.openings} openings` : null, o.deadline ? `closes ${fmtDate(o.deadline)}` : null].filter(Boolean).join(' · ') || '_No role details yet._'}`),
+      ctx(`Departments: ${(o.departments ?? []).map((d: any) => d.name).join(', ') || 'none'} · Min CGPA ${c.minCgpa ?? 'n/a'} · Class 10 ${c.class10Min ?? 'n/a'}% · Class 12 ${c.class12Min ?? 'n/a'}%`),
+      missing.length ? md(`*Still needed before you can submit for review:* ${missing.join(', ')}`) : md('All required details are filled in. Close this window and choose *Submit for review*.'),
+    ];
+  }
+  if (step > 1) blocks.push({ type: 'actions', block_id: 'wizard_nav', elements: [btn('Back', 'opp_wizard_back', o.id)] });
+  return { ...modal('opp_wizard_modal', STEP_TITLE[step - 1], blocks, step === OPP_STEPS ? 'Save draft' : 'Next', { id: o.id, version: o.version, step }), notify_on_close: true };
 }
-export function parseOppEdit(v: Values) {
+/** Reads the fields of one step. Only that step's keys are returned so saving one step never touches another. */
+export function parseOppStep(step: number, v: Values) {
   const num = (k: string) => { const s = val(v, k)?.value; return s === undefined || s === null || s === '' ? null : Number(s); };
   const s = (k: string) => { const x = String(val(v, k)?.value ?? '').trim(); return x === '' ? null : x; };
-  return {
-    title: s('title') ?? '', employmentType: val(v, 'employment')?.selected_option?.value, jd: s('jd'), location: s('location'), compensationLabel: s('compensation'),
-    openings: num('openings'), deadline: val(v, 'deadline')?.selected_date ?? null, departmentIds: (val(v, 'departments')?.selected_options ?? []).map((o: any) => o.value),
-    minCgpa: num('cgpa'), class10Min: num('c10'), class12Min: num('c12'), maxActiveBacklogs: num('active_backlogs'), maxHistoricalBacklogs: num('hist_backlogs'), graduationYear: num('grad_year'),
-    requiredSkills: (s('skills') ?? '').split(',').map((x) => x.trim()).filter(Boolean), additionalCriteria: s('additional'),
-  };
+  if (step === 1) return { ...(s('title') ? { title: s('title') as string } : {}), employmentType: val(v, 'employment')?.selected_option?.value, jd: s('jd'), location: s('location'), compensationLabel: s('compensation'), openings: num('openings'), deadline: val(v, 'deadline')?.selected_date ?? null };
+  if (step === 2) return { departmentIds: (val(v, 'departments')?.selected_options ?? []).map((o: any) => o.value), minCgpa: num('cgpa'), class10Min: num('c10'), class12Min: num('c12'), maxActiveBacklogs: num('active_backlogs'), maxHistoricalBacklogs: num('hist_backlogs'), graduationYear: num('grad_year') };
+  return { requiredSkills: (s('skills') ?? '').split(',').map((x) => x.trim()).filter(Boolean), additionalCriteria: s('additional') };
 }
 export const oppReturnView = (id: string) => modal('opp_return_modal', 'Return opportunity', [input('note', 'What needs to change (required)', text(undefined, true, 2000), false)], 'Return', { id });
 export const messageView = (title: string, message: string) => modal('message_modal', title, [md(message)], null);
