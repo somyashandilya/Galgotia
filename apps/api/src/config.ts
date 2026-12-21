@@ -9,6 +9,8 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWKS_URL: z.string().url().optional(),
   JWT_AUDIENCE: z.string().default('authenticated'),
+  /** When set, tokens must carry this issuer. For Supabase: https://<project-ref>.supabase.co/auth/v1 */
+  JWT_ISSUER: z.string().url().optional(),
   /** Local sign-in without Supabase. Refused when NODE_ENV=production. */
   AUTH_DEV_LOGIN: bool,
   /** HMAC secret that only the Slack app and the API know. */
@@ -22,6 +24,8 @@ const schema = z.object({
   /** Serve /api/v1/openapi.json. Always on outside production; set true to publish it in production. */
   ENABLE_API_DOCS: bool,
   PUBLIC_API_URL: z.string().default('http://localhost:8787'),
+  /** Requests allowed per signed-in person per minute. 120 suits people; automated test runs that act as one person all day need more. */
+  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(10).max(10000).default(120),
 });
 export type Config = z.infer<typeof schema>;
 

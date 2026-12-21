@@ -52,7 +52,7 @@ export async function buildApp(opts: { pool: pg.Pool; cfg: Config; storage?: Sto
   await app.register(cors, { origin: cfg.CORS_ORIGINS.split(',').map((s) => s.trim()), credentials: false, allowedHeaders: ['authorization', 'content-type', 'idempotency-key', 'x-acting-user'] });
   await app.register(multipart, { limits: { fileSize: 5 * 1024 * 1024, files: 1 } });
   await app.register(rateLimit, {
-    global: true, max: 120, timeWindow: '1 minute',
+    global: true, max: cfg.RATE_LIMIT_PER_MINUTE, timeWindow: '1 minute',
     keyGenerator: (req) => `${req.ip}:${subjectHint(req.headers.authorization, req.headers['x-acting-user'])}`,
     errorResponseBuilder: () => Object.assign(new Error('RATE_LIMITED'), { statusCode: 429 }),
   });
