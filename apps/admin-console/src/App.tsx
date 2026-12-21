@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Avatar, Badge, Empty, ErrorBox, Field, LoginForm, Loading, Modal, useAuth, useLoad, useToast, fmtDate, fmtDateTime, APPROVAL_LABEL, STATUS_LABEL, OPP_LABEL, ROLE_LABEL, EMP_LABEL, SOURCE_LABEL, DOC_LABEL, INDUSTRY_LABEL, badgeFor, type Api } from '@gu/ui';
+import { Avatar, Badge, Empty, ErrorBox, Field, LoginForm, Loading, Modal, useAuth, useLoad, useToast, fmtDate, fmtDateTime, STAGES, APPROVAL_LABEL, STATUS_LABEL, OPP_LABEL, ROLE_LABEL, EMP_LABEL, SOURCE_LABEL, DOC_LABEL, INDUSTRY_LABEL, badgeFor, type Api } from '@gu/ui';
 
 type Me = { id: string; fullName: string; role: string; teamName: string | null; title: string | null; permissions: Record<string, boolean>; unread: number };
 
@@ -99,7 +99,7 @@ function Leads({ me, api }: { me: Me; api: Api }) {
 }
 
 function LeadDetail({ id, me, api, onClose }: { id: string; me: Me; api: Api; onClose(): void }) {
-  const d = useLoad(() => api.get(`/api/v1/engagements/${id}`), [id]); const t = useToast(); const [dlg, setDlg] = useState<null | 'return' | 'reject' | 'convert' | 'request'>(null); const [rq, setRq] = useState({ roles: '', openings: '', timeline: '', note: '' }); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
+  const d = useLoad(() => api.get(`/api/v1/engagements/${id}`), [id]); const t = useToast(); const [dlg, setDlg] = useState<null | 'return' | 'reject' | 'convert' | 'request'>(null); const [own, setOwn] = useState<null | 'activity' | 'contact' | 'outcome' | 'note' | 'confirm'>(null); const [of, setOf] = useState<Record<string, string>>({}); const [rq, setRq] = useState({ roles: '', openings: '', timeline: '', note: '' }); const [reason, setReason] = useState(''); const [busy, setBusy] = useState(false);
   const act = async (fn: () => Promise<unknown>, msg: string) => { setBusy(true); try { await fn(); t.ok(msg); setDlg(null); setReason(''); d.reload(); } catch (e) { t.fail(e); } finally { setBusy(false); } };
   const l = d.data;
   return <Modal title={l ? `${l.code} · ${l.company.name} / ${l.department}` : 'Lead'} wide onClose={onClose}>
@@ -112,8 +112,17 @@ function LeadDetail({ id, me, api, onClose }: { id: string; me: Me; api: Api; on
       <h4 className="mb8">Contacts</h4>{l.contacts.map((c: any) => <div key={c.id} className="small">{[c.name + (c.title ? `, ${c.title}` : ''), c.email, c.phone].filter(Boolean).join(' · ')}</div>)}
       {l.confirmation && <div className="alert ok mt12"><div><b>Participation confirmed {fmtDate(l.confirmation.confirmedOn)}</b> ({l.confirmation.mode}). {l.confirmation.details}</div></div>}
       {l.conversion === 'requested' && <div className="alert info mt12"><div><b>Conversion requested:</b> {l.conversionInfo.roles}, {l.conversionInfo.openings} openings. {l.conversionInfo.timeline}</div></div>}
+      {l.outcomes.length > 0 && <><h4 className="mt16 mb8">Outcomes</h4>{l.outcomes.map((o: any) => <div className="small" key={o.id}>{fmtDate(o.recordedOn)} · {o.text} <span className="muted">({o.recordedBy})</span></div>)}</>}
+      {l.notes.length > 0 && <><h4 className="mt16 mb8">Notes</h4>{l.notes.map((n: any) => <div className="small" key={n.id}>{n.body} <span className="muted">({n.author}, {fmtDateTime(n.createdAt)})</span></div>)}</>}
       <h4 className="mt16 mb8">Approval trail</h4>{l.approvals.length === 0 ? <div className="muted small">No decisions yet.</div> : l.approvals.map((a: any) => <div className="small" key={a.id}>{fmtDateTime(a.at)} · {a.actor} · <b>{a.action}</b>{a.reason ? `: ${a.reason}` : ''}</div>)}
       <h4 className="mt16 mb8">Activity</h4>{l.activities.map((a: any) => <div className="msg" key={a.id}><div className="body"><div className="small">{a.text}</div><div className="xs muted">{a.actor ?? 'System'} · {fmtDateTime(a.occurredAt)}</div></div></div>)}
+      {l.isOwner && l.approval === 'approved' && l.status !== 'converted' && <div className="row wrap mt16"><b className="small">Manage this lead</b>
+        <button className="btn sm" onClick={() => { setOf({ type: 'call' }); setOwn('activity'); }}>Log activity</button>
+        <button className="btn sm" onClick={() => { setOf({}); setOwn('contact'); }}>Add recruiter contact</button>
+        <button className="btn sm" onClick={() => { setOf({}); setOwn('outcome'); }}>Record outcome</button>
+        <button className="btn sm" onClick={() => { setOf({}); setOwn('note'); }}>Add note</button>
+        {l.status !== 'participation_confirmed' && <button className="btn sm" onClick={() => { setOf({ mode: 'Email' }); setOwn('confirm'); }}>Record confirmation</button>}
+        {l.status !== 'participation_confirmed' && <select className="select" style={{ width: 'auto' }} aria-label="Change status" value="" onChange={(e) => e.target.value && act(() => api.post(`/api/v1/engagements/${id}/status`, { status: e.target.value }), 'Status updated')}><option value="">Change status…</option>{['identified', 'contacted', 'in_discussion', 'on_hold', 'closed'].filter((x) => x !== l.status).map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}</select>}</div>}
       <div className="row end mt16">
         {l.approval === 'pending_approval' && me.permissions.approveLead && <>
           <button className="btn green" disabled={busy} onClick={() => act(() => api.post(`/api/v1/engagements/${id}/approve`), 'Lead approved')}>Approve</button>
@@ -121,6 +130,19 @@ function LeadDetail({ id, me, api, onClose }: { id: string; me: Me; api: Api; on
         {me.permissions.requestConversion && !me.permissions.convertLead && l.status === 'participation_confirmed' && l.conversion === 'none' && <button className="btn primary" onClick={() => setDlg('request')}>Request conversion</button>}
         {me.permissions.convertLead && l.status === 'participation_confirmed' && l.conversion !== 'converted' && <button className="btn primary" onClick={() => setDlg('convert')}>Convert to opportunity</button>}
       </div>
+      {own && <Modal title={{ activity: 'Log activity', contact: 'Add recruiter contact', outcome: 'Record outcome', note: 'Add note', confirm: 'Record company confirmation' }[own]} onClose={() => setOwn(null)} footer={<><button className="btn" onClick={() => setOwn(null)}>Cancel</button>
+        <button className="btn primary" disabled={busy || ({ activity: !of.text?.trim(), contact: !of.name?.trim(), outcome: !of.text?.trim(), note: !of.text?.trim(), confirm: !of.date || !of.text?.trim() }[own])} onClick={() => {
+          const v = (k: string) => (of[k] ?? '').trim() || undefined;
+          const call = { activity: () => api.post(`/api/v1/engagements/${id}/activities`, { type: of.type, text: of.text }), contact: () => api.post(`/api/v1/engagements/${id}/contacts`, { name: of.name, title: v('title'), email: v('email'), phone: v('phone') }),
+            outcome: () => api.post(`/api/v1/engagements/${id}/outcomes`, { text: of.text, recordedOn: v('date') }), note: () => api.post(`/api/v1/engagements/${id}/notes`, { body: of.text }),
+            confirm: () => api.post(`/api/v1/engagements/${id}/confirmation`, { confirmedOn: of.date, mode: of.mode, details: of.text }) }[own];
+          act(call, 'Saved').then(() => setOwn(null)); }}>Save</button></>}>
+        {own === 'activity' && <Field label="Type"><select className="select" aria-label="Activity type" value={of.type} onChange={(e) => setOf({ ...of, type: e.target.value })}>{['call', 'email', 'meeting', 'message', 'other'].map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select></Field>}
+        {own === 'contact' && <><Field label="Name"><input className="input" aria-label="Contact name" value={of.name ?? ''} onChange={(e) => setOf({ ...of, name: e.target.value })} /></Field><Field label="Title"><input className="input" aria-label="Contact title" value={of.title ?? ''} onChange={(e) => setOf({ ...of, title: e.target.value })} /></Field>
+          <Field label="Email"><input className="input" type="email" aria-label="Contact email" value={of.email ?? ''} onChange={(e) => setOf({ ...of, email: e.target.value })} /></Field><Field label="Phone"><input className="input" aria-label="Contact phone" value={of.phone ?? ''} onChange={(e) => setOf({ ...of, phone: e.target.value })} /></Field></>}
+        {(own === 'confirm' || own === 'outcome') && <Field label={own === 'confirm' ? 'Confirmed on' : 'Recorded on (optional)'}><input className="input" type="date" aria-label="Date" value={of.date ?? ''} onChange={(e) => setOf({ ...of, date: e.target.value })} /></Field>}
+        {own === 'confirm' && <Field label="How was it confirmed?"><select className="select" aria-label="Confirmation mode" value={of.mode} onChange={(e) => setOf({ ...of, mode: e.target.value })}>{['Email', 'Call', 'Meeting', 'Message'].map((x) => <option key={x}>{x}</option>)}</select></Field>}
+        {own !== 'contact' && <Field label={{ activity: 'What happened', outcome: 'Outcome', note: 'Note', confirm: 'What did the company confirm?' }[own]}><textarea className="textarea" aria-label="Details" value={of.text ?? ''} onChange={(e) => setOf({ ...of, text: e.target.value })} /></Field>}</Modal>}
       {(dlg === 'return' || dlg === 'reject') && <Modal title={dlg === 'return' ? 'Return for modification' : 'Reject lead'} onClose={() => setDlg(null)} footer={<><button className="btn" onClick={() => setDlg(null)}>Cancel</button>
         <button className={`btn ${dlg === 'reject' ? 'danger' : 'primary'}`} disabled={busy || !reason.trim()} onClick={() => act(() => api.post(`/api/v1/engagements/${id}/${dlg}`, { reason }), dlg === 'return' ? 'Lead returned' : 'Lead rejected')}>{dlg === 'return' ? 'Return' : 'Reject'}</button></>}>
         <Field label="Reason (required)"><textarea className="textarea" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Field></Modal>}
@@ -162,6 +184,7 @@ function OppDetail({ id, me, api, onClose }: { id: string; me: Me; api: Api; onC
       <h4 className="mt12 mb8">Eligibility</h4><dl className="kv"><dt>Departments</dt><dd>{o.departments.map((x: any) => x.name).join(', ')}</dd><dt>Courses</dt><dd>{o.courses.map((x: any) => x.name).join(', ') || 'All courses of the departments'}</dd>
         <dt>Minimum CGPA</dt><dd>{c?.minCgpa}</dd><dt>Class 10 / 12</dt><dd>{c?.class10Min}% / {c?.class12Min}%</dd><dt>Backlogs</dt><dd>Active up to {c?.maxActiveBacklogs}, historical up to {c?.maxHistoricalBacklogs}</dd><dt>Graduation year</dt><dd>{c?.graduationYear}</dd>
         <dt>Skills</dt><dd>{(c?.requiredSkills ?? []).join(', ')}</dd><dt>Documents</dt><dd>{o.requiredDocuments.map((x: string) => DOC_LABEL[x]).join(', ')}</dd></dl>
+      {o.status === 'published' && <Applicants id={id} api={api} />}
       <h4 className="mt16 mb8">Review trail</h4>{o.reviews.map((r: any, i: number) => <div className="small" key={i}>{fmtDateTime(r.at)} · {r.actor} · <b>{r.action}</b>{r.note ? `: ${r.note}` : ''}</div>)}
       <div className="row end mt16">
         {me.permissions.convertLead && ['draft', 'returned'].includes(o.status) && <><button className="btn" onClick={() => setEdit(true)}>Edit details</button><button className="btn primary" onClick={() => run(() => api.post(`/api/v1/opportunities/${id}/submit`), 'Submitted for review')}>Submit for review</button></>}
@@ -171,6 +194,16 @@ function OppDetail({ id, me, api, onClose }: { id: string; me: Me; api: Api; onC
         <Field label="What needs to change (required)"><textarea className="textarea" aria-label="Review note" value={note} onChange={(e) => setNote(e.target.value)} /></Field></Modal>}
       {edit && <OppEdit o={o} api={api} onClose={() => { setEdit(false); d.reload(); }} />}
     </>}</Modal>;
+}
+
+function Applicants({ id, api }: { id: string; api: Api }) {
+  const t = useToast(); const [tick, setTick] = useState(0); const d = useLoad(() => api.get(`/api/v1/opportunities/${id}/applicants`), [id, tick]);
+  const move = async (appId: string, what: 'advance' | 'reject') => { try { await api.post(`/api/v1/applications/${appId}/${what}`, {}); t.ok(what === 'advance' ? 'Application advanced' : 'Application marked not selected'); setTick((n) => n + 1); } catch (e) { t.fail(e); } };
+  return <><h4 className="mt16 mb8">Applicants</h4>{d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : d.data.items.length === 0 ? <div className="muted small">No applications yet.</div> :
+    <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Student</th><th>Course</th><th>CGPA</th><th>Stage</th><th /></tr></thead><tbody>
+      {d.data.items.map((a: any) => <tr key={a.id}><td>{a.studentName} <span className="muted xs">{a.universityId}</span></td><td>{a.course}</td><td>{a.cgpa}</td>
+        <td>{a.outcome === 'rejected' ? <Badge tone="red">Not selected</Badge> : a.currentStage === 5 ? <Badge tone="green">Selected</Badge> : <Badge tone="blue">{STAGES[a.currentStage]}</Badge>}</td>
+        <td style={{ textAlign: 'right' }}>{a.outcome === 'active' && a.currentStage < 5 && <div className="row"><button className="btn sm primary" onClick={() => move(a.id, 'advance')}>Move to {STAGES[a.currentStage + 1]}</button><button className="btn sm danger" onClick={() => move(a.id, 'reject')}>Not selected</button></div>}</td></tr>)}</tbody></table></div>}</>;
 }
 
 function OppEdit({ o, api, onClose }: { o: any; api: Api; onClose(): void }) {
