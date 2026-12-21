@@ -15,7 +15,9 @@
     "test:api": "vitest run apps/api",
     "secret-scan": "node scripts/secret-scan.mjs",
     "e2e": "playwright test",
-    "openapi": "tsx apps/api/src/openapi-cli.ts docs/openapi.json"
+    "openapi": "tsx apps/api/src/openapi-cli.ts docs/openapi.json",
+    "slack:sim": "tsx apps/slack-app/src/simulate.ts",
+    "dev:worker": "SLACK_SINK=file tsx apps/worker/src/main.ts"
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
