@@ -16,5 +16,5 @@ registerHandlers(app, { api: new PlacementApi(cfg.API_URL, cfg.SLACK_SERVICE_SEC
 // This app may only ever run in the Galgotias University workspace.
 const auth = await app.client.auth.test({ token: cfg.SLACK_BOT_TOKEN });
 if (String(auth.url) !== cfg.SLACK_WORKSPACE_URL) { console.error(`Refusing to start: bot belongs to ${auth.url}, expected ${cfg.SLACK_WORKSPACE_URL}`); process.exit(1); }
-await app.start();
+await app.start(cfg.PORT);   // Render and similar hosts assign the port through PORT
 console.log(`Placement Slack app running (${socketMode ? 'Socket Mode' : 'HTTP'}) in ${auth.url}`);

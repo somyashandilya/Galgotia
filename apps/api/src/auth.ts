@@ -7,11 +7,16 @@ import type { Config } from './config.js';
 
 const enc = (s: string) => new TextEncoder().encode(s);
 
+// One key set per URL for the life of the process: jose caches the signing keys inside it, so the identity provider is not
+// contacted on every request.
+const keySets = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+const keySetFor = (url: string) => { let k = keySets.get(url); if (!k) { k = createRemoteJWKSet(new URL(url)); keySets.set(url, k); } return k; };
+
 export async function verifyBearer(token: string, cfg: Config): Promise<string> {
   try {
-    const opts = { audience: cfg.JWT_AUDIENCE };
+    const opts = { audience: cfg.JWT_AUDIENCE, ...(cfg.JWT_ISSUER ? { issuer: cfg.JWT_ISSUER } : {}) };
     const { payload } = cfg.JWKS_URL
-      ? await jwtVerify(token, createRemoteJWKSet(new URL(cfg.JWKS_URL)), opts)
+      ? await jwtVerify(token, keySetFor(cfg.JWKS_URL), { ...opts, algorithms: ['ES256', 'RS256', 'EdDSA'] })
       : await jwtVerify(token, enc(cfg.JWT_SECRET), { ...opts, algorithms: ['HS256'] });
     if (!payload.sub) throw new Error('no sub');
     return payload.sub;
