@@ -1,5 +1,18 @@
 # Running everything locally (no hosted accounts)
 
+## One command
+
+```
+pnpm install
+pnpm dev:all            # creates and seeds the local database gu_dev when it does not exist, then starts everything
+pnpm dev:all --reset    # drop and rebuild the local database from migrations and seed
+pnpm dev:all --check    # only verify prerequisites
+```
+
+It needs a local PostgreSQL 16 (default `postgresql://postgres@127.0.0.1:5432/gu_dev`, override with `DATABASE_URL`) and `psql` on the PATH. It starts the API on 8787, the Student Portal on 5173, the Admin Console on 5174 and the worker, prints the sign-in names to use and stops everything on Ctrl-C. Secrets are generated once into `.data/dev-secrets.json` (git-ignored) and never printed. The script refuses non-local databases and `NODE_ENV=production`.
+
+The steps below are the same thing done by hand.
+
 Nothing here needs Supabase, Slack, Render or Vercel. Local stand-ins are separate tools and are never used by the production entry points.
 
 1. Database: start PostgreSQL 16, then `DATABASE_URL=postgresql://postgres@127.0.0.1:5432/gu_dev scripts/db-reset.sh --seed` (local only; it refuses non-local hosts).

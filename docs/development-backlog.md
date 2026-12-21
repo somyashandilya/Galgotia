@@ -1,20 +1,26 @@
 # Development backlog
 
-Single source of truth for work status. Updated in every PR. Last updated 20 Dec 2026 (drive rounds added).
+Single source of truth for work status. Updated in every PR. Last updated 21 Dec 2026.
 
-## Pull requests awaiting the owner's approval (merge in this order)
-1. #1 Admin Console staff notifications screen. CI passing.
-2. #2 Admin Console lead management actions and applicant stage control. Based on #1 (merge #1 first). CI passing.
-3. #3 Slack lead owner actions, application progress, `/placement search`. Independent. CI passing.
-4. #4 Process docs (this file and `CLAUDE.md`).
-5. #5 Drive rounds backend (migration 0015, API, tests). Independent of #1 to #3.
-6. #6 Drive rounds screens. Stacked on #2 and #5 (merge those first). CI passing.
-9. #9 Audit completeness test, user assignment notices (migration 0016), notification catalogue test. Stacked on #5.
-10. #10 Lifecycle end-to-end tests (return, rejection, privacy). Stacked on #9.
-12. #12 Accessibility pass (axe checks, contrast fix). Independent.
-11. #11 Local Slack simulator, worker file sink, `docs/local-development.md`. Independent.
-8. #8 OpenAPI 3.1 document, tests and `pnpm openapi`. Stacked on #5 (merge #5 first).
-7. #7 Slack three-step opportunity editor with draft autosave. Merges cleanly with #3 (checked locally with both applied). Slack behaviour is tested against a recording stand-in, not live Slack.
+## Pull requests awaiting the owner's approval
+Proposed merge order (verified 21 Dec 2026 by merging all 12 branches in this order into `integration/stack`; two trivial conflicts in `package.json` scripts and dev dependencies, `pnpm-lock.yaml` regenerated; whole stack passes lint, typecheck, secret scan, 125 unit, database and API tests and 31 browser tests):
+
+| Order | PR | Content | Base |
+|---|---|---|---|
+| 1 | #4 | Process docs (`CLAUDE.md`, this file) | main |
+| 2 | #1 | Admin Console staff notifications screen | main |
+| 3 | #2 | Admin lead actions and applicant stage control | main (includes #1 changes, merge #1 first) |
+| 4 | #5 | Drive rounds backend (migration 0015, API, tests) | main |
+| 5 | #6 | Drive rounds screens (Admin Console, Student Portal) | #2 branch, includes #5 |
+| 6 | #3 | Slack lead owner actions, applicant progress, `/placement search` | main |
+| 7 | #7 | Slack three-step opportunity editor with draft autosave | main |
+| 8 | #8 | OpenAPI 3.1 document and tests | #5 branch |
+| 9 | #9 | Audit completeness, user assignment notices (0016), notification catalogue test | #5 branch |
+| 10 | #10 | Lifecycle end-to-end tests | #9 branch |
+| 11 | #11 | Local Slack simulator, worker file sink, local development guide | main |
+| 12 | #12 | Accessibility pass | main |
+
+After #11 and #12 are merged, `package.json` needs a trivial conflict resolution (both add entries next to the entries from #8). PRs based on another PR branch are retargeted to `main` when their base merges. Later work is stacked on `integration/stack` and will be rebased onto `main` once the above are merged.
 
 ## Completed (verified by tests in the repository or by CI)
 - Database schema, RLS, workflow functions, migrations 0001 to 0014, synthetic seed. Read-only security check `scripts/verify-db.sh`.
@@ -32,7 +38,7 @@ Single source of truth for work status. Updated in every PR. Last updated 20 Dec
 6. Notifications completeness: DONE in PR #9 (found and fixed the missing user assignment notice).
 7. Audit completeness: DONE in PR #9.
 8. Full lifecycle end-to-end tests: DONE in PR #10 for return, rejection, privacy and role boundaries. Remaining: re-point applicant steps to the UI once #2 merges; a Slack-driven lifecycle run once the local simulator exists (item 9).
-9. Local Slack event simulator and worker file sink: DONE in PR #11. Slack-driven lifecycle E2E on top of the simulator is still to do.
+9. Local Slack event simulator and worker file sink: DONE in PR #11. One-command local startup `pnpm dev:all`: DONE (see `docs/local-development.md`; unit-tested guards, start and stop verified by hand on 21 Dec 2026). Slack-driven lifecycle E2E on top of the simulator is still to do.
 10. Accessibility: automated axe WCAG 2.1 A/AA checks on every screen plus contrast and focus fixes are DONE in PR #12. Manual keyboard and screen reader testing is still pending. University SSO adapter interface (placeholder remains until official details exist) and load check are still to do.
 
 ## Blocked (needs credentials or access; none of these is verified live)
