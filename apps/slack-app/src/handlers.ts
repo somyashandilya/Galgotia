@@ -81,7 +81,18 @@ export function registerHandlers(app: App, deps: Deps) {
   action('lead_confirm', async ({ value }) => ({ view: V.confirmView(value) }));
   action('lead_request_conv', async ({ value }) => ({ view: V.conversionView(value) }));
   action('lead_note', async ({ value }) => ({ view: V.noteView(value) }));
+  action('lead_activity', async ({ value }) => ({ view: V.activityView(value) }));
+  action('lead_contact', async ({ value }) => ({ view: V.contactView(value) }));
+  action('lead_outcome', async ({ value }) => ({ view: V.outcomeView(value) }));
   action('lead_convert', async ({ a, value }) => { const o = await a.api.post<{ id: string }>(`/api/v1/engagements/${value}/convert`, {}); return { view: await openOpp(a, o.id) }; });
+  const applicants = async (a: Acting, oppId: string) => { const [o, l] = await Promise.all([a.api.get(`/api/v1/opportunities/${oppId}`), a.api.get<{ items: V.Applicant[] }>(`/api/v1/opportunities/${oppId}/applicants`)]); return V.applicantsView(oppId, `${o.company}: ${o.title}`, l.items); };
+  action('opp_applicants', async ({ a, value }) => ({ view: await applicants(a, value) }));
+  for (const [id, what] of [['app_advance', 'advance'], ['app_reject', 'reject']] as const) {
+    action(id, async ({ a, body, client, value }) => {
+      await a.api.post(`/api/v1/applications/${value}/${what}`, {});
+      const meta = JSON.parse(body.view?.private_metadata || '{}'); if (meta.oppId && body.view?.id) await client.views.update({ view_id: body.view.id, view: await applicants(a, meta.oppId) });
+    });
+  }
   action('opp_open', async ({ a, value }) => ({ view: await openOpp(a, value) }));
   action('opp_edit', async ({ a, value }) => { const [o, lk] = await Promise.all([a.api.get('/api/v1/opportunities/' + value), a.api.get('/api/v1/lookups')]); return { view: V.oppEditView(o, lk) }; });
   action('opp_submit', async ({ a, value }) => { await a.api.post(`/api/v1/opportunities/${value}/submit`); });
@@ -130,6 +141,19 @@ export function registerHandlers(app: App, deps: Deps) {
     const n = Number(values.openings.v.value); if (!Number.isInteger(n) || n < 1) return { openings: 'Enter a whole number of openings.' };
     await a.api.post(`/api/v1/engagements/${meta.id}/conversion-request`, { roles: String(values.roles.v.value ?? '').trim(), openings: n, timeline: String(values.timeline?.v?.value ?? '').trim() || undefined, note: String(values.note?.v?.value ?? '').trim() || undefined });
   });
+  submit('lead_activity_modal', async ({ a, values, meta }) => {
+    const text = String(values.text.v.value ?? '').trim(); if (!text) return { text: 'Describe what happened.' };
+    await a.api.post(`/api/v1/engagements/${meta.id}/activities`, { type: values.type.v.selected_option?.value ?? 'other', text });
+  });
+  submit('lead_contact_modal', async ({ a, values, meta }) => {
+    const name = String(values.name.v.value ?? '').trim(); if (!name) return { name: 'Enter the recruiter name.' };
+    const v = (k: string) => String(values[k]?.v?.value ?? '').trim() || undefined;
+    await a.api.post(`/api/v1/engagements/${meta.id}/contacts`, { name, title: v('title'), email: v('email'), phone: v('phone') });
+  });
+  submit('lead_outcome_modal', async ({ a, values, meta }) => {
+    const text = String(values.text.v.value ?? '').trim(); if (!text) return { text: 'Describe the outcome.' };
+    await a.api.post(`/api/v1/engagements/${meta.id}/outcomes`, { text, recordedOn: values.date?.v?.selected_date ?? undefined });
+  });
   submit('lead_note_modal', async ({ a, values, meta }) => { await a.api.post(`/api/v1/engagements/${meta.id}/notes`, { body: String(values.body.v.value ?? '').trim() }); });
   submit('opp_edit_modal', async ({ a, values, meta }) => {
     const p = V.parseOppEdit(values);
@@ -146,6 +170,8 @@ export function registerHandlers(app: App, deps: Deps) {
     const a = await identify(client, command.user_id);
     if (!a) return respond({ response_type: 'ephemeral', text: 'Your Slack account is not linked to a placement staff account.' });
     if (command.text.trim().toLowerCase() === 'lead') return client.views.open({ trigger_id: command.trigger_id, view: V.createLeadView(await a.api.get('/api/v1/lookups')) });
-    return respond({ response_type: 'ephemeral', text: 'Open the *Galgotias Placement* app and use its Home tab. `/placement lead` opens the lead form.' });
+    const m = /^search\s+(.{2,100})$/i.exec(command.text.trim());
+    if (m) { const r = await a.api.get<{ engagements: any[]; opportunities: any[] }>(`/api/v1/search?q=${encodeURIComponent(m[1])}`); return respond({ response_type: 'ephemeral', text: V.searchText(m[1], r) }); }
+    return respond({ response_type: 'ephemeral', text: 'Open the *Galgotias Placement* app and use its Home tab. `/placement lead` opens the lead form. `/placement search <text>` finds leads and opportunities you can see.' });
   });
 }

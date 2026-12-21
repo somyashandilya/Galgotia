@@ -5,6 +5,7 @@ import { buildApp } from '../../api/src/app';
 import { loadConfig } from '../../api/src/config';
 import { resetDb } from '../../../packages/db/tests/helpers';
 import { PlacementApi } from '../src/api';
+import { signDevToken } from '../../api/src/auth';
 import { registerHandlers } from '../src/handlers';
 import * as V from '../src/views';
 
@@ -136,5 +137,48 @@ describe('views stay inside Slack limits', () => {
     expect(h.blocks.length).toBeLessThanOrEqual(100);
     for (const b of h.blocks) if (b.type === 'actions') expect(b.elements.length).toBeLessThanOrEqual(25);
     for (const b of h.blocks) if (b.type === 'section') expect(b.text.text.length).toBeLessThanOrEqual(3000);
+  });
+});
+
+describe('lead owner actions, applications and search', () => {
+  it('the owner logs an activity, adds a contact and records an outcome from Slack; other roles never see the buttons', async () => {
+    const co = api.as((await api.resolveUser('U0COORDA', 'coordinator.a@placement-test.example')).userId);
+    const tl = api.as((await api.resolveUser('U0TEAMLD1', 'team.lead.1@placement-test.example')).userId);
+    const lk = await co.get('/api/v1/lookups'); const law = lk.departments.find((d: any) => d.code === 'LAW');
+    const lead = await co.post('/api/v1/engagements', { company: { name: 'Zeta Legal Partners', industry: 'professional_services', hqCity: 'Pune' }, departmentId: law.id, summary: 'Law associates', contact: { name: 'First Recruiter', email: 'first@zeta.example' } });
+    await co.post(`/api/v1/engagements/${lead.id}/submit`); await tl.post(`/api/v1/engagements/${lead.id}/approve`, {});
+    await fire('action:lead_open', 'U0COORDA', { action: { value: lead.id } }); expect(text(last('open'))).toContain('Log activity');
+    await fire('action:lead_open', 'U0TEAMLD1', { action: { value: lead.id } }); expect(text(last('open'))).not.toContain('Log activity');   // not the owner
+    const meta = { id: lead.id };
+    const a1: any[] = []; await handlers['view:lead_activity_modal']({ ack: async (x?: any) => a1.push(x), body: { user: { id: 'U0COORDA' }, trigger_id: 't1' }, client, view: sv(V.activityView(lead.id).blocks, { type: { v: { selected_option: { value: 'call' } } }, text: { v: { value: 'Called about the law drive.' } } }, meta) });
+    const c1: any[] = []; await handlers['view:lead_contact_modal']({ ack: async (x?: any) => c1.push(x), body: { user: { id: 'U0COORDA' }, trigger_id: 't2' }, client, view: sv(V.contactView(lead.id).blocks, { name: { v: { value: 'Second Recruiter' } }, title: { v: {} }, email: { v: { value: 'second@zeta.example' } }, phone: { v: {} } }, meta) });
+    const o1: any[] = []; await handlers['view:lead_outcome_modal']({ ack: async (x?: any) => o1.push(x), body: { user: { id: 'U0COORDA' }, trigger_id: 't3' }, client, view: sv(V.outcomeView(lead.id).blocks, { date: { v: {} }, text: { v: { value: 'Asked for the placement brochure.' } } }, meta) });
+    expect([a1[0], c1[0], o1[0]]).toEqual([undefined, undefined, undefined]);
+    const d = await co.get(`/api/v1/engagements/${lead.id}`);
+    expect(d.activities.map((a: any) => a.text).join()).toContain('Called about the law drive.'); expect(d.contacts.map((c: any) => c.name)).toContain('Second Recruiter'); expect(d.outcomes[0].text).toBe('Asked for the placement brochure.');
+    const empty: any[] = []; await handlers['view:lead_contact_modal']({ ack: async (x?: any) => empty.push(x), body: { user: { id: 'U0COORDA' }, trigger_id: 't4' }, client, view: sv(V.contactView(lead.id).blocks, { name: { v: { value: '  ' } }, title: { v: {} }, email: { v: {} }, phone: { v: {} } }, meta) });
+    expect(empty[0].errors.name).toBeTruthy();   // a recruiter needs a name
+  });
+
+  it('a Team Lead sees applications for a published opportunity and advances one; the student record changes', async () => {
+    const [stu] = (await pool.query(`select id from app.students where full_name ilike 'Ananya%'`)).rows;
+    const token = await signDevToken(stu.id, cfg); const base = `http://127.0.0.1:${(server.server.address() as any).port}`;
+    const applied = await fetch(`${base}/api/v1/student/opportunities/${S.opp.id}/apply`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'idempotency-key': 'slack-test-apply' }, body: '{}' });
+    expect(applied.status).toBeLessThan(300);
+    await fire('action:opp_open', 'U0TEAMLD1', { action: { value: S.opp.id } }); expect(text(last('open'))).toContain('Applications');
+    await fire('action:opp_applicants', 'U0TEAMLD1', { action: { value: S.opp.id } });
+    const v = last('open').view; expect(v.callback_id).toBe('applicants_modal'); expect(text(v)).toContain('Ananya'); expect(text(v)).toContain('Move to Resume Screening'); expect(v.blocks.length).toBeLessThanOrEqual(100);
+    const list = (await api.as((await api.resolveUser('U0TEAMLD1', 'team.lead.1@placement-test.example')).userId).get(`/api/v1/opportunities/${S.opp.id}/applicants`)).items;
+    await fire('action:app_advance', 'U0TEAMLD1', { action: { value: list[0].id }, body: { view: { id: 'V1', type: 'modal', callback_id: 'applicants_modal', private_metadata: v.private_metadata }, container: { type: 'view' } } });
+    expect(text(last('update').view)).toContain('Resume Screening');
+    const after = (await api.as((await api.resolveUser('U0TEAMLD1', 'team.lead.1@placement-test.example')).userId).get(`/api/v1/opportunities/${S.opp.id}/applicants`)).items;
+    expect(after[0].currentStage).toBe(1);
+  });
+
+  it('/placement search returns only what the requester can see', async () => {
+    const run = async (user: string, q: string) => { const out: any[] = []; await handlers['command:/placement']({ command: { text: `search ${q}`, user_id: user, trigger_id: 'ts' }, ack: async () => undefined, client, respond: async (x: any) => out.push(x) }); return out[0].text as string; };
+    expect(await run('U0COORDA', 'Zeta')).toContain('Zeta Legal Partners');
+    expect(await run('U0COORDB', 'Zeta')).toContain('No results');   // another coordinator's private lead
+    expect(await run('U0TEAMLD1', 'Zeta')).toContain('Zeta Legal Partners');
   });
 });

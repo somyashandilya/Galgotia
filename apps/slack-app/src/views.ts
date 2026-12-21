@@ -104,6 +104,7 @@ export function leadDetailView(l: any, me: Me) {
   if (p.approveLead && l.approval === 'pending_approval') acts.push(btn('Approve', 'lead_approve', l.id, 'primary'), btn('Return', 'lead_return', l.id), btn('Reject', 'lead_reject', l.id, 'danger'));
   if (l.approval === 'approved' && !['converted', 'closed'].includes(l.status)) {
     acts.push(btn('Add note', 'lead_note', l.id), btn('Record confirmation', 'lead_confirm', l.id));
+    if (owner) acts.push(btn('Log activity', 'lead_activity', l.id), btn('Add contact', 'lead_contact', l.id), btn('Record outcome', 'lead_outcome', l.id));
     if (p.requestConversion && l.status === 'participation_confirmed' && l.conversion === 'none') acts.push(btn('Request conversion', 'lead_request_conv', l.id, 'primary'));
     if (p.convertLead && l.status === 'participation_confirmed' && l.conversion !== 'converted') acts.push(btn('Convert to opportunity', 'lead_convert', l.id, 'primary'));
   }
@@ -121,6 +122,14 @@ export const confirmView = (id: string) => modal('lead_confirm_modal', 'Record c
 export const conversionView = (id: string) => modal('lead_conv_modal', 'Request conversion', [
   input('roles', 'Roles', text(undefined, false, 500), false), input('openings', 'Openings', { type: 'number_input', is_decimal_allowed: false, min_value: '1' }, false),
   input('timeline', 'Timeline', text(undefined, false, 500)), input('note', 'Note', text(undefined, true, 2000))], 'Send request', { id });
+export const activityView = (id: string) => modal('lead_activity_modal', 'Log activity', [
+  input('type', 'Type', { type: 'static_select', initial_option: opt('Call', 'call'), options: [['Call', 'call'], ['Email', 'email'], ['Meeting', 'meeting'], ['Message', 'message'], ['Other', 'other']].map(([t, v]) => opt(t, v)) }, false),
+  input('text', 'What happened', text(undefined, true, 4000), false)], 'Save', { id });
+export const contactView = (id: string) => modal('lead_contact_modal', 'Add recruiter contact', [
+  input('name', 'Name', text(undefined, false, 200), false), input('title', 'Title', text(undefined, false, 200)),
+  input('email', 'Email', { type: 'email_text_input' }), input('phone', 'Phone', text(undefined, false, 50))], 'Save', { id });
+export const outcomeView = (id: string) => modal('lead_outcome_modal', 'Record outcome', [
+  input('date', 'Recorded on', { type: 'datepicker' }), input('text', 'Outcome', text('What was the result?', true, 4000), false)], 'Save', { id });
 export const noteView = (id: string) => modal('lead_note_modal', 'Add note', [input('body', 'Note', text(undefined, true, 4000), false)], 'Save', { id });
 
 // ------------------------------------------------------------------ Opportunity
@@ -133,6 +142,7 @@ export function oppDetailView(o: any, me: Me) {
   const acts: Block[] = [];
   if (p.convertLead && ['draft', 'returned'].includes(o.status)) acts.push(btn('Edit details', 'opp_edit', o.id), btn('Submit for review', 'opp_submit', o.id, 'primary'));
   if (p.reviewOpportunity && o.status === 'pending_review') acts.push(btn('Approve and publish', 'opp_approve', o.id, 'primary'), btn('Return', 'opp_return', o.id));
+  if (o.status === 'published') acts.push(btn('Applications', 'opp_applicants', o.id));
   if (acts.length) b.push({ type: 'actions', elements: acts });
   return modal('opp_detail_modal', o.code, b, null);
 }
@@ -171,3 +181,24 @@ export function parseOppEdit(v: Values) {
 }
 export const oppReturnView = (id: string) => modal('opp_return_modal', 'Return opportunity', [input('note', 'What needs to change (required)', text(undefined, true, 2000), false)], 'Return', { id });
 export const messageView = (title: string, message: string) => modal('message_modal', title, [md(message)], null);
+
+// ------------------------------------------------------------------ Applications
+export type Applicant = { id: string; studentName: string; universityId: string; course: string | null; cgpa: number | string; currentStage: number; outcome: string };
+export const STAGE_NAMES = ['Applied', 'Resume Screening', 'Online Assessment', 'Technical Interview', 'HR Interview', 'Selected'];
+export function applicantsView(oppId: string, title: string, items: Applicant[]) {
+  const b: Block[] = [md(`*${title}*\n${items.length} application${items.length === 1 ? '' : 's'}`)];
+  for (const a of items.slice(0, 33)) {
+    const state = a.outcome === 'rejected' ? 'Not selected' : a.currentStage === 5 ? 'Selected' : STAGE_NAMES[a.currentStage];
+    b.push(md(`*${a.studentName}* \`${a.universityId}\`\n${a.course ?? ''} · CGPA ${a.cgpa} · ${state}`));
+    if (a.outcome === 'active' && a.currentStage < 5) b.push({ type: 'actions', elements: [btn(`Move to ${STAGE_NAMES[a.currentStage + 1]}`, 'app_advance', a.id, 'primary'), btn('Not selected', 'app_reject', a.id, 'danger')] });
+  }
+  if (items.length > 33) b.push(ctx(`Showing 33 of ${items.length}. Open the Admin Console for the full list.`));
+  return modal('applicants_modal', 'Applications', b, null, { oppId, title });
+}
+
+// ------------------------------------------------------------------ Search
+export function searchText(q: string, r: { engagements: any[]; opportunities: any[] }) {
+  const lines = [...r.engagements.slice(0, 10).map((l) => `Lead · *${l.company}* ${l.department} \`${l.code}\` · ${APPROVAL[l.approval]}, ${STATUS[l.status]} · ${l.owner}`),
+    ...r.opportunities.slice(0, 10).map((o) => `Opportunity · *${o.company}* ${o.title || 'Untitled'} \`${o.code}\` · ${OPP[o.status]}`)];
+  return lines.length ? `Results for "${q}":\n${lines.join('\n')}` : `No results for "${q}".`;
+}
