@@ -1,14 +1,18 @@
 // Interactive local Slack simulator: pnpm slack:sim
 // Needs the local API running (pnpm dev:api) with SLACK_SERVICE_SECRET set the same here. Nothing touches Slack.
+import { readFileSync } from 'node:fs';
 import readline from 'node:readline';
 import { PlacementApi } from './api.js';
 import { SlackSimulator } from './simulator.js';
 
 if (process.env.NODE_ENV === 'production') throw new Error('The Slack simulator must not run in production');
-const base = process.env.API_URL ?? 'http://127.0.0.1:8787'; const secret = process.env.SLACK_SERVICE_SECRET;
-if (!secret) { console.error('SLACK_SERVICE_SECRET is required (use the same value as the local API).'); process.exit(1); }
+const base = process.env.API_URL ?? 'http://127.0.0.1:8787';
+// pnpm dev:all keeps its generated secret in .data/dev-secrets.json (git-ignored); use it when the variable is not set.
+const fromDevAll = (): string | undefined => { try { return (JSON.parse(readFileSync(new URL('../../../.data/dev-secrets.json', import.meta.url), 'utf8')) as { SLACK_SERVICE_SECRET?: string }).SLACK_SERVICE_SECRET; } catch { return undefined; } };
+const secret = process.env.SLACK_SERVICE_SECRET || fromDevAll();
+if (!secret) { console.error('SLACK_SERVICE_SECRET is required (use the same value as the local API), or start the stack with pnpm dev:all first.'); process.exit(1); }
 const members: Record<string, string> = {};
-for (const pair of (process.env.SIM_MEMBERS ?? 'U0COORDA=coordinator.a,U0COORDB=coordinator.b,U0TEAMLD1=team.lead.1,U0TEAMLD2=team.lead.2,U0MANAGER=manager.test,U0ADMIN=somya.sharma').split(',')) {
+for (const pair of (process.env.SIM_MEMBERS ?? 'U0COORDA=coordinator.a,U0COORDB=coordinator.b,U0TEAMLD1=team.lead.1,U0TEAMLD2=team.lead.2,U0COORDC=coordinator.c,U0COORDD=coordinator.d,U0COORDE=coordinator.e,U0MANAGER=manager.test,U0ADMIN=somya.sharma').split(',')) {
   const [id, who] = pair.split('='); if (id && who) members[id] = who.includes('@') ? who : `${who}@placement-test.example`;
 }
 const sim = new SlackSimulator(new PlacementApi(base, secret), members);
