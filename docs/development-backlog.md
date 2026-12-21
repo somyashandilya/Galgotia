@@ -50,6 +50,8 @@ After #11 and #12 are merged, `package.json` needs a trivial conflict resolution
 
 12. Schema audit (item A): DONE in PR #17. Every table already had a primary key and row-level security. 13 foreign keys used in joins, filters, RLS predicates or cascades had no index; migration 0018 adds them (additive, `if not exists`). `packages/db/tests/indexes.test.ts` keeps this from regressing. Audit-actor columns are deliberately not indexed.
 
+13. Deployment guide and readiness list: DONE in `docs/deployment.md` (steps, required secrets by name, exact hosts, verified and unverified areas, known gaps). Nothing in it has been run against a hosted service.
+
 ## Blocked (needs credentials or access; none of these is verified live)
 | Item | Needs |
 |---|---|
