@@ -11,6 +11,7 @@ const DEV_ACCOUNTS = [
 type NavItem = { id: string; label: string; show(p: Me['permissions'], role: string): boolean };
 const NAV: NavItem[] = [
   { id: 'overview', label: 'Overview', show: () => true },
+  { id: 'notifications', label: 'Notifications', show: () => true },
   { id: 'leads', label: 'Leads', show: () => true },
   { id: 'opportunities', label: 'Opportunities', show: () => true },
   { id: 'reports', label: 'Reports', show: (p, r) => p.viewManagement || r === 'teamlead' },
@@ -45,9 +46,10 @@ export function App() {
       <main className="ad-main"><div className="ad-in"><Page id={cur} me={m} api={api} go={setPage} /></div></main></div></div>;
 }
 
-function Page({ id, me, api }: { id: string; me: Me; api: Api; go(p: string): void }) {
+function Page({ id, me, api, go }: { id: string; me: Me; api: Api; go(p: string): void }) {
   switch (id) {
     case 'overview': return <Overview me={me} api={api} />;
+    case 'notifications': return <Notifications api={api} go={go} />;
     case 'leads': return <Leads me={me} api={api} />;
     case 'opportunities': return <Opportunities me={me} api={api} />;
     case 'reports': return <Reports api={api} me={me} />;
@@ -209,6 +211,18 @@ function Companies({ api }: { api: Api }) {
   return <><PageH title="Company master" sub="One record per company. Engagements are independent per department and stay private." />
     {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Company</th><th>Industry</th><th>Headquarters</th><th>Visibility</th><th>Engagements</th></tr></thead><tbody>
       {d.data.items.map((c: any) => <tr key={c.id}><td>{c.name}</td><td>{INDUSTRY_LABEL[c.industry] ?? ''}</td><td>{c.hqCity}</td><td><Badge tone={c.visibility === 'published' ? 'green' : 'gray'}>{c.visibility === 'published' ? 'Published' : 'Unpublished'}</Badge></td><td>{c.engagements}</td></tr>)}</tbody></table></div>}</>;
+}
+
+// ---------------------------------------------------------------- Notifications
+const NOTE_TARGET: Record<string, string> = { engagement: 'leads', opportunity: 'opportunities' };
+function Notifications({ api, go }: { api: Api; go(p: string): void }) {
+  const t = useToast(); const [tick, setTick] = useState(0); const d = useLoad(() => api.get('/api/v1/notifications'), [tick]);
+  const mark = async (id?: string) => { try { await api.post(id ? `/api/v1/notifications/${id}/read` : '/api/v1/notifications/read-all', {}); setTick((n) => n + 1); } catch (e) { t.fail(e); } };
+  const unread = d.data ? d.data.items.filter((n: any) => !n.readAt).length : 0;
+  return <><PageH title="Notifications" sub="Everything sent to you about leads, conversions and opportunities. Slack direct messages carry the same notices.">{unread > 0 && <button className="btn" onClick={() => mark()}>Mark all as read</button>}</PageH>
+    {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : d.data.items.length === 0 ? <Empty title="No notifications yet" /> : <div className="tbl-wrap"><table className="tbl"><thead><tr><th>When</th><th>Notice</th><th /></tr></thead><tbody>
+      {d.data.items.map((n: any) => <tr key={n.id} style={n.readAt ? undefined : { fontWeight: 600 }}><td className="small">{fmtDateTime(n.createdAt)}</td><td>{n.body}</td>
+        <td style={{ textAlign: 'right' }}><div className="row">{NOTE_TARGET[n.linkType] && <button className="btn sm" onClick={() => go(NOTE_TARGET[n.linkType])}>Open {NOTE_TARGET[n.linkType]}</button>}{!n.readAt && <button className="btn sm" onClick={() => mark(n.id)}>Mark as read</button>}</div></td></tr>)}</tbody></table></div>}</>;
 }
 
 // ---------------------------------------------------------------- Users, teams

@@ -49,7 +49,6 @@ Render prep: the Blueprint now installs dev dependencies (`--prod=false`, becaus
 ## Not built
 
 - OpenAPI document (routes are validated by zod schemas in `packages/contracts`).
-- A staff notifications screen in the Admin Console (notifications are delivered in Slack and stored in the database).
 - University SSO (a placeholder entry is returned by `/api/v1/auth/providers`).
 - Load testing and a formal accessibility audit. Controls are labelled and keyboard reachable, but this has not been audited.
 
