@@ -23,6 +23,7 @@ Proposed merge order (verified 21 Dec 2026 by merging all 12 branches in this or
 | 14 | #14 | Slack drive rounds, attendance, results, final selection; Home lists published and returned opportunities; full lifecycle test through Slack | integration/stack |
 | 15 | #15 | Wireframe gaps, dialog focus management, skip links, keyboard tests | #14 branch |
 | 16 | #16 | Student administration (directory, record, activate or deactivate) and audited CSV exports | #15 branch |
+| 17 | #17 | Schema audit: 13 missing foreign key indexes (migration 0018) and a schema hygiene test | #16 branch |
 
 After #11 and #12 are merged, `package.json` needs a trivial conflict resolution (both add entries next to the entries from #8). PRs based on another PR branch are retargeted to `main` when their base merges. Later work is stacked on `integration/stack` and will be rebased onto `main` once the above are merged.
 
@@ -46,6 +47,8 @@ After #11 and #12 are merged, `package.json` needs a trivial conflict resolution
 10. Accessibility: automated axe WCAG 2.1 A/AA checks on every screen plus contrast and focus fixes are DONE in PR #12. Keyboard behaviour is covered by real key-press browser tests in PR #15 (skip link, Tab and Enter navigation, dialog focus trap, Escape, focus return, keyboard-only apply); this found and fixed dialogs that did not take or return focus. Screen reader testing by a person is still pending. University SSO adapter interface (placeholder remains until official details exist) and load check are still to do.
 
 11. Student administration and exports: DONE in PR #16 (migration 0017). Super Admin and Manager read the student directory (search, department, graduation year, status) and a student record without storage paths; only the Super Admin deactivates or reactivates an account (audited; applications are kept; a deactivated student cannot sign in). Server-side CSV exports for leads (caller's own scope), applicants, students and the department report are audited as `export.*` and guard against spreadsheet formulas. Student import stays disabled in production by design (records come from the university). Import now reports real counts.
+
+12. Schema audit (item A): DONE in PR #17. Every table already had a primary key and row-level security. 13 foreign keys used in joins, filters, RLS predicates or cascades had no index; migration 0018 adds them (additive, `if not exists`). `packages/db/tests/indexes.test.ts` keeps this from regressing. Audit-actor columns are deliberately not indexed.
 
 ## Blocked (needs credentials or access; none of these is verified live)
 | Item | Needs |
