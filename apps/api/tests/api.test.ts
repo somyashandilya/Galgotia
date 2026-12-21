@@ -264,3 +264,53 @@ describe('placement drive rounds over HTTP', () => {
     expect(stage).toBe(5);
   });
 });
+
+describe('student administration and CSV exports', () => {
+  it('the directory is limited to the Super Admin and the Manager; coordinators, Team Leads and students are refused', async () => {
+    const all = await call('somya.sharma', 'GET', '/api/v1/admin/students');
+    expect(all.status).toBe(200); expect(all.body.items).toHaveLength(14);
+    expect((await call('manager.test', 'GET', '/api/v1/admin/students?q=law')).body.items.length).toBeGreaterThan(0);
+    expect((await call('coordinator.a', 'GET', '/api/v1/admin/students')).status).toBe(403);
+    expect((await call('team.lead.1', 'GET', '/api/v1/admin/students')).status).toBe(403);
+    expect((await call('ananya.verma', 'GET', '/api/v1/admin/students')).status).toBe(403);
+    expect((await call('somya.sharma', 'GET', '/api/v1/admin/students?status=banana')).status).toBe(422);
+    expect((await call('somya.sharma', 'GET', '/api/v1/admin/students/00000000-0000-4000-8000-000000000000')).status).toBe(404);
+  });
+  it('a deactivated student cannot use the API; reactivating restores access; the Manager cannot change status', async () => {
+    const id = (await call('somya.sharma', 'GET', '/api/v1/admin/students?q=pooja')).body.items[0].id;
+    expect((await call('manager.test', 'POST', `/api/v1/admin/students/${id}/status`, { status: 'inactive' })).status).toBe(403);
+    expect((await call('pooja.yadav', 'GET', '/api/v1/student/dashboard')).status).toBe(200);
+    expect((await call('somya.sharma', 'POST', `/api/v1/admin/students/${id}/status`, { status: 'inactive' })).status).toBe(200);
+    expect((await call('pooja.yadav', 'GET', '/api/v1/student/dashboard')).status).toBe(401);
+    expect((await call('somya.sharma', 'POST', `/api/v1/admin/students/${id}/status`, { status: 'active' })).status).toBe(200);
+    expect((await call('pooja.yadav', 'GET', '/api/v1/student/dashboard')).status).toBe(200);
+    expect((await call('somya.sharma', 'POST', `/api/v1/admin/students/${id}/status`, { status: 'sleeping' })).status).toBe(422);
+  });
+  it('exports are CSV with the caller\'s own scope, are audited, and neutralise spreadsheet formulas', async () => {
+    const mine = await call('coordinator.a', 'GET', '/api/v1/exports/leads');
+    expect(mine.status).toBe(200); expect(mine.headers['content-type']).toMatch(/text\/csv/); expect(mine.headers['content-disposition']).toMatch(/attachment; filename="leads-\d{4}-\d{2}-\d{2}\.csv"/);
+    const everyone = await call('manager.test', 'GET', '/api/v1/exports/leads');
+    const lines = (t: string) => t.trim().split('\r\n').length - 1;
+    expect(lines(mine.body)).toBeGreaterThan(0); expect(lines(mine.body)).toBeLessThan(lines(everyone.body));
+    expect(mine.body.split('\r\n')[0]).toBe('"Lead","Company","Department","Owner","Team","Approval","Status","Conversion","Source","Primary recruiter","Submitted","Created"');
+    const stu = await call('somya.sharma', 'GET', '/api/v1/exports/students?q=tec');
+    expect(stu.status).toBe(200); expect(lines(stu.body)).toBe(6); expect(stu.body).not.toMatch(/storage|resume/i);
+    expect((await call('coordinator.a', 'GET', '/api/v1/exports/students')).status).toBe(403);
+    expect((await call('ananya.verma', 'GET', '/api/v1/exports/leads')).status).toBe(403);
+    const { toCsv } = await import('../src/csv');
+    expect(toCsv([{ key: 'a', label: 'A' }], [{ a: '=HYPERLINK("x")' }, { a: '+1' }, { a: '-1' }, { a: '@x' }, { a: 'say "hi", ok' }])).toBe('"A"\r\n"\'=HYPERLINK(""x"")"\r\n"\'+1"\r\n"\'-1"\r\n"\'@x"\r\n"say ""hi"", ok"\r\n');
+    const audit = await call('somya.sharma', 'GET', '/api/v1/admin/audit?q=export.&limit=50');
+    const actions = (audit.body.items as any[]).map((e) => e.action);
+    expect(actions).toEqual(expect.arrayContaining(['export.leads', 'export.students']));
+  });
+  it('applicant exports respect opportunity scope and give identical answers for missing and hidden opportunities', async () => {
+    const opp = (await pool.query(`select id from app.opportunities where code = 'OPP-101'`)).rows[0].id;
+    const ok = await call('coordinator.a', 'GET', `/api/v1/exports/applicants?opportunityId=${opp}`);
+    const n = Number((await pool.query(`select count(*)::int n from app.applications where opportunity_id = $1`, [opp])).rows[0].n);
+    expect(ok.status).toBe(200); expect(ok.body.trim().split('\r\n').length).toBe(n + 1);   // header plus one row per application
+    const hidden = await call('coordinator.b', 'GET', `/api/v1/exports/applicants?opportunityId=${opp}`);
+    const missing = await call('coordinator.b', 'GET', `/api/v1/exports/applicants?opportunityId=00000000-0000-4000-8000-000000000000`);
+    expect(hidden.status).toBe(404); expect(hidden.body.error).toEqual(missing.body.error);
+    expect((await call('coordinator.a', 'GET', '/api/v1/exports/applicants')).status).toBe(422);
+  });
+});

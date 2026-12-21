@@ -87,3 +87,5 @@ export const roundUpdateInput = roundInput.partial();
 export const attendanceInput = z.object({ entries: z.array(z.object({ applicationId: z.string().uuid(), attended: z.boolean() })).min(1).max(500) });
 export const roundResultsInput = z.object({ entries: z.array(z.object({ applicationId: z.string().uuid(), result: z.enum(['passed', 'failed']) })).min(1).max(500) });
 export const finalizeInput = z.object({ applicationIds: z.array(z.string().uuid()).max(500) });
+
+export const studentStatusInput = z.object({ status: z.enum(['active', 'inactive']) });

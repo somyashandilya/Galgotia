@@ -3,6 +3,7 @@ import { AppError, asService, withPrincipal } from '@gu/db';
 import * as K from '@gu/contracts';
 import type { Ctx } from '../app.js';
 import { Where, all, clampLimit, decodeCursor, encodeCursor, one } from './sql.js';
+import { toCsv } from '../csv.js';
 
 const idParam = z.object({ id: z.string().uuid() });
 
@@ -132,9 +133,19 @@ export function registerAdminRoutes(x: Ctx) {
       await c.query(`select app.fn_audit_export_event()`);
       return all(c, `select a.at, app.user_name(a.actor_id) as actor, a.actor_role, a.action, a.target_type, a.target_label from app.audit_events a order by a.id desc limit 5000`);
     });
-    const esc = (v: unknown) => { let s = v == null ? '' : String(v); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replace(/"/g, '""')}"`; };
-    const csv = ['at,actor,actor_role,action,target_type,target_label', ...rows.map((r: any) => [r.at.toISOString(), r.actor, r.actor_role, r.action, r.target_type, r.target_label].map(esc).join(','))].join('\n');
+    const csv = toCsv([{ key: 'at', label: 'at' }, { key: 'actor', label: 'actor' }, { key: 'actor_role', label: 'actor_role' }, { key: 'action', label: 'action' }, { key: 'target_type', label: 'target_type' }, { key: 'target_label', label: 'target_label' }], rows);
     return reply.header('content-type', 'text/csv').header('content-disposition', 'attachment; filename="audit.csv"').send(csv);
+  });
+  // ----- student administration: directory, record, and activate or deactivate. Academic data is changed only by import.
+  app.get(`${P}/students`, async (req) => {
+    x.staffOnly(req);
+    const q = x.parse(z.object({ q: z.string().max(100).optional(), departmentId: z.string().uuid().optional(), graduationYear: z.coerce.number().int().optional(), status: z.enum(['active', 'inactive']).optional() }), req.query);
+    return x.call(req, 'fn_admin_students', [JSON.stringify(q)]);
+  });
+  app.get(`${P}/students/:id`, async (req) => { x.staffOnly(req); const { id } = x.parse(idParam, req.params); return x.call(req, 'fn_admin_student', [id]); });
+  app.post(`${P}/students/:id/status`, async (req, reply) => {
+    x.staffOnly(req); const { id } = x.parse(idParam, req.params); const b = x.parse(K.studentStatusInput, req.body);
+    return x.mutate(req, reply, async () => ({ body: await x.call(req, 'fn_set_student_status', [id, b.status]) }));
   });
   app.post(`${P}/students/import`, async (req, reply) => {
     x.staffOnly(req);

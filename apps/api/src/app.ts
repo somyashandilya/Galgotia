@@ -14,6 +14,7 @@ import { registerOpportunityRoutes } from './routes/opportunities.js';
 import { registerStudentRoutes } from './routes/student.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerMiscRoutes } from './routes/misc.js';
+import { registerExportRoutes } from './routes/exports.js';
 import { buildOpenApi, type RouteInfo } from './openapi.js';
 
 declare module 'fastify' {
@@ -122,6 +123,7 @@ export async function buildApp(opts: { pool: pg.Pool; cfg: Config; storage?: Sto
   }
 
   registerMiscRoutes(ctx);
+  registerExportRoutes(ctx);
   registerEngagementRoutes(ctx);
   registerOpportunityRoutes(ctx);
   registerStudentRoutes(ctx);

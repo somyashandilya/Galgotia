@@ -48,6 +48,9 @@
       "name": "Admin"
     },
     {
+      "name": "Exports"
+    },
+    {
       "name": "Slack"
     },
     {
@@ -848,6 +851,189 @@
                     }
                   ]
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/students": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Student directory. Requires viewManagement or manageUsers",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_students",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "departmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "graduationYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/students/{id}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "One student: academic record, skills, document types and applications",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_admin_students_id",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/students/{id}/status": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Activate or deactivate a student. A deactivated student cannot sign in; applications are kept. Requires manageUsers",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "post_api_v1_admin_students_id_status",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100
+            },
+            "description": "Repeating a request with the same key returns the first response for 24 hours."
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "inactive"
+                    ]
+                  }
+                },
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -3656,6 +3842,174 @@
         "security": [
           {
             "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/applicants": {
+      "get": {
+        "tags": [
+          "Exports"
+        ],
+        "summary": "Applicants of one opportunity as CSV. Audited",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_exports_applicants",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "opportunityId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/leads": {
+      "get": {
+        "tags": [
+          "Exports"
+        ],
+        "summary": "Leads as CSV, limited to what the caller can see. Audited",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_exports_leads",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/reports/department-progress": {
+      "get": {
+        "tags": [
+          "Exports"
+        ],
+        "summary": "Department progress report as CSV. Audited",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_exports_reports_department_progress",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-audience": "staff",
+        "responses": {
+          "200": {
+            "description": "Success. Create endpoints return 201."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/exports/students": {
+      "get": {
+        "tags": [
+          "Exports"
+        ],
+        "summary": "Student directory as CSV. Requires viewManagement or manageUsers. Audited",
+        "description": "Staff bearer token. Role, team and permissions are re-read from the database on every call.",
+        "operationId": "get_api_v1_exports_students",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "departmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "graduationYear",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "x-audience": "staff",

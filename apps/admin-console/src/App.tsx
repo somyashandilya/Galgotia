@@ -15,6 +15,7 @@ const NAV: NavItem[] = [
   { id: 'leads', label: 'Leads', show: () => true },
   { id: 'opportunities', label: 'Opportunities', show: () => true },
   { id: 'reports', label: 'Reports', show: (p, r) => p.viewManagement || r === 'teamlead' },
+  { id: 'students', label: 'Students', show: (p) => p.manageUsers || p.viewManagement },
   { id: 'companies', label: 'Company master', show: (p) => p.manageUsers || p.viewManagement },
   { id: 'users', label: 'Users', show: (p) => p.manageUsers },
   { id: 'teams', label: 'Teams and hierarchy', show: (p) => p.manageUsers },
@@ -54,6 +55,7 @@ function Page({ id, me, api, go }: { id: string; me: Me; api: Api; go(p: string)
     case 'leads': return <Leads me={me} api={api} />;
     case 'opportunities': return <Opportunities me={me} api={api} />;
     case 'reports': return <Reports api={api} me={me} />;
+    case 'students': return <Students api={api} me={me} />;
     case 'companies': return <Companies api={api} />;
     case 'users': return <Users api={api} />;
     case 'teams': return <Teams api={api} />;
@@ -63,6 +65,14 @@ function Page({ id, me, api, go }: { id: string; me: Me; api: Api; go(p: string)
     case 'audit': return <Audit api={api} me={me} />;
     default: return null;
   }
+}
+
+/** Downloads a server-side CSV export. The server limits rows to what the signed-in person may see and records the export in the audit log. */
+function useCsvExport(api: Api) {
+  const t = useToast();
+  return async (path: string) => {
+    try { const b = await api.download(path); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = path.split('?')[0].split('/').pop() + '.csv'; a.click(); URL.revokeObjectURL(a.href); t.ok('Export downloaded'); } catch (e) { t.fail(e); }
+  };
 }
 const PageH = ({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) => <div className="page-h"><div><h2>{title}</h2>{sub && <div className="muted small">{sub}</div>}</div><div className="row">{children}</div></div>;
 const Tile = ({ v, l, s }: { v: React.ReactNode; l: string; s?: string }) => <div className="tile"><div className="v">{v}</div><div className="l">{l}</div>{s && <div className="s">{s}</div>}</div>;
@@ -90,10 +100,11 @@ function Overview({ me, api }: { me: Me; api: Api }) {
 
 // ---------------------------------------------------------------- Leads
 function Leads({ me, api }: { me: Me; api: Api }) {
+  const exportCsv = useCsvExport(api);
   const [q, setQ] = useState(''); const [approval, setApproval] = useState(''); const [open, setOpen] = useState<string | null>(null);
   const list = useLoad(() => api.get(`/api/v1/engagements?limit=100${q ? `&q=${encodeURIComponent(q)}` : ''}${approval ? `&approval=${approval}` : ''}`), [q, approval]);
   return <>
-    <PageH title="Leads" sub="Private by design: coordinators see their own leads, Team Leads see their team, Manager and Super Admin see all." />
+    <PageH title="Leads" sub="Private by design: coordinators see their own leads, Team Leads see their team, Manager and Super Admin see all."><button className="btn" onClick={() => exportCsv('/api/v1/exports/leads')}>Export CSV</button></PageH>
     <div className="row mb12"><input className="input" style={{ maxWidth: 320 }} placeholder="Search company, code, department, recruiter" aria-label="Search leads" value={q} onChange={(e) => setQ(e.target.value)} />
       <select className="select" style={{ maxWidth: 220 }} aria-label="Approval state" value={approval} onChange={(e) => setApproval(e.target.value)}><option value="">All approval states</option>{Object.entries(APPROVAL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
     {list.error ? <ErrorBox error={list.error} /> : !list.data ? <Loading /> : list.data.items.length === 0 ? <Empty title="No leads in your scope">Nothing matches these filters.</Empty> :
@@ -206,7 +217,8 @@ function OppDetail({ id, me, api, onClose }: { id: string; me: Me; api: Api; onC
 function Applicants({ id, api }: { id: string; api: Api }) {
   const t = useToast(); const [tick, setTick] = useState(0); const d = useLoad(() => api.get(`/api/v1/opportunities/${id}/applicants`), [id, tick]);
   const move = async (appId: string, what: 'advance' | 'reject') => { try { await api.post(`/api/v1/applications/${appId}/${what}`, {}); t.ok(what === 'advance' ? 'Application advanced' : 'Application marked not selected'); setTick((n) => n + 1); } catch (e) { t.fail(e); } };
-  return <><h4 className="mt16 mb8">Applicants</h4>{d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : d.data.items.length === 0 ? <div className="muted small">No applications yet.</div> :
+  const exportCsv = useCsvExport(api);
+  return <><div className="row between mt16 mb8"><h4>Applicants</h4>{d.data && d.data.items.length > 0 && <button className="btn sm" onClick={() => exportCsv(`/api/v1/exports/applicants?opportunityId=${id}`)}>Export CSV</button>}</div>{d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : d.data.items.length === 0 ? <div className="muted small">No applications yet.</div> :
     <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Student</th><th>Course</th><th>CGPA</th><th>Stage</th><th /></tr></thead><tbody>
       {d.data.items.map((a: any) => <tr key={a.id}><td>{a.studentName} <span className="muted xs">{a.universityId}</span></td><td>{a.course}</td><td>{a.cgpa}</td>
         <td>{a.outcome === 'rejected' ? <Badge tone="red">Not selected</Badge> : a.currentStage === 5 ? <Badge tone="green">Selected</Badge> : <Badge tone="blue">{STAGES[a.currentStage]}</Badge>}</td>
@@ -283,12 +295,49 @@ function OppEdit({ o, api, onClose }: { o: any; api: Api; onClose(): void }) {
 function Reports({ api, me }: { api: Api; me: Me }) {
   const d = useLoad(() => api.get('/api/v1/reports/department-progress'), []); const tcomp = useLoad(() => (me.permissions.viewManagement ? api.get('/api/v1/reports/team-comparison') : Promise.resolve(null)), []);
   const cols = [['leads', 'Leads'], ['awaitingApproval', 'Awaiting approval'], ['active', 'Active'], ['confirmed', 'Confirmed'], ['converted', 'Converted'], ['inReview', 'In review'], ['published', 'Published'], ['applications', 'Applications'], ['selected', 'Selected']];
-  return <><PageH title="Reports" sub="Department-wise progress within your visibility." />
+  const exportCsv = useCsvExport(api);
+  return <><PageH title="Reports" sub="Department-wise progress within your visibility."><button className="btn" onClick={() => exportCsv('/api/v1/exports/reports/department-progress')}>Export CSV</button></PageH>
     {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : <div className="tbl-wrap"><table className="tbl mx"><thead><tr><th>Department</th>{cols.map(([, l]) => <th key={l}>{l}</th>)}</tr></thead><tbody>
       {d.data.items.map((r: any) => <tr key={r.department}><td>{r.department}</td>{cols.map(([k]) => <td key={k}>{r[k]}</td>)}</tr>)}</tbody></table></div>}
     {tcomp.data && <><h3 className="mt24 mb8">Team comparison</h3><div className="tbl-wrap"><table className="tbl mx"><thead><tr><th>Team</th><th>Leads</th><th>Approved</th><th>Converted</th><th>Published</th><th>Applications</th></tr></thead><tbody>
       {tcomp.data.items.map((r: any) => <tr key={r.team}><td>{r.team}</td><td>{r.leads}</td><td>{r.approved}</td><td>{r.converted}</td><td>{r.published}</td><td>{r.applications}</td></tr>)}</tbody></table></div></>}</>;
 }
+// ---------------------------------------------------------------- Students
+function Students({ api, me }: { api: Api; me: Me }) {
+  const t = useToast(); const exportCsv = useCsvExport(api);
+  const [f, setF] = useState({ q: '', departmentId: '', graduationYear: '', status: '' }); const [open, setOpen] = useState<string | null>(null);
+  const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
+  const depts = useLoad(() => api.get('/api/v1/admin/departments'), []);
+  const d = useLoad(() => api.get(`/api/v1/admin/students${qs ? `?${qs}` : ''}`), [qs]);
+  const toggle = async (s: any) => { try { await api.post(`/api/v1/admin/students/${s.id}/status`, { status: s.status === 'active' ? 'inactive' : 'active' }); t.ok(s.status === 'active' ? 'Student deactivated' : 'Student activated'); d.reload(); } catch (e) { t.fail(e); } };
+  const years = [...new Set<number>((d.data?.items ?? []).map((s: any) => s.graduationYear))].sort();
+  return <><PageH title="Students" sub="Records come from the university. Academic data is read-only here; the Super Admin can deactivate or reactivate a student account."><button className="btn" onClick={() => exportCsv(`/api/v1/exports/students${qs ? `?${qs}` : ''}`)}>Export CSV</button></PageH>
+    <div className="row mb12"><input className="input" style={{ maxWidth: 280 }} placeholder="Search name, ID or email" aria-label="Search students" value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} />
+      <select className="select" style={{ maxWidth: 200 }} aria-label="Department" value={f.departmentId} onChange={(e) => setF({ ...f, departmentId: e.target.value })}><option value="">All departments</option>{(depts.data?.items ?? []).map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+      <select className="select" style={{ maxWidth: 160 }} aria-label="Graduation year" value={f.graduationYear} onChange={(e) => setF({ ...f, graduationYear: e.target.value })}><option value="">All years</option>{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
+      <select className="select" style={{ maxWidth: 160 }} aria-label="Account status" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">Any status</option><option value="active">Active</option><option value="inactive">Inactive</option></select>
+      {(f.q || f.departmentId || f.graduationYear || f.status) && <button className="btn" onClick={() => setF({ q: '', departmentId: '', graduationYear: '', status: '' })}>Clear filters</button>}</div>
+    {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : d.data.items.length === 0 ? <Empty title="No students match">Change or clear the filters.</Empty> :
+      <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Student</th><th>Department</th><th>Graduation</th><th>CGPA</th><th>Backlogs</th><th>Applications</th><th>Status</th><th /></tr></thead><tbody>
+        {d.data.items.map((s: any) => <tr key={s.id}><td><div className="strong">{s.fullName}</div><div className="xs muted">{s.universityId} · {s.email}</div></td><td>{s.department}</td><td>{s.graduationYear}</td><td>{s.cgpa}</td><td>{s.activeBacklogs}</td><td>{s.applications}{s.selected > 0 && <> <Badge tone="green">{s.selected} selected</Badge></>}</td>
+          <td><Badge tone={s.status === 'active' ? 'green' : 'gray'}>{s.status === 'active' ? 'Active' : 'Inactive'}</Badge></td>
+          <td style={{ textAlign: 'right' }}><div className="row"><button className="btn sm" aria-label={`View ${s.fullName}`} onClick={() => setOpen(s.id)}>View</button>{me.permissions.manageUsers && <button className="btn sm" aria-label={`${s.status === 'active' ? 'Deactivate' : 'Activate'} ${s.fullName}`} onClick={() => toggle(s)}>{s.status === 'active' ? 'Deactivate' : 'Activate'}</button>}</div></td></tr>)}</tbody></table></div>}
+    {open && <StudentDetail id={open} api={api} onClose={() => setOpen(null)} />}</>;
+}
+function StudentDetail({ id, api, onClose }: { id: string; api: Api; onClose(): void }) {
+  const d = useLoad(() => api.get(`/api/v1/admin/students/${id}`), [id]); const s = d.data;
+  return <Modal title={s ? s.fullName : 'Student'} onClose={onClose} wide footer={<button className="btn" onClick={onClose}>Close</button>}>
+    {d.error ? <ErrorBox error={d.error} /> : !s ? <Loading /> : <>
+      <div className="muted small mb12">{s.universityId} · {s.email}{s.phone ? ` · ${s.phone}` : ''}</div>
+      <div className="grid c3 mb12"><Tile v={s.cgpa} l="CGPA" /><Tile v={s.activeBacklogs} l="Active backlogs" s={`${s.historicalBacklogs} cleared`} /><Tile v={`${s.class10Pct}% / ${s.class12Pct}%`} l="Class 10 / 12" /></div>
+      <p className="small"><span className="strong">{s.department}</span> · {s.course} · graduating {s.graduationYear}</p>
+      <h4 className="mt16 mb8">Skills</h4>{s.skills.length ? <div className="row">{s.skills.map((k: string) => <Badge key={k}>{k}</Badge>)}</div> : <div className="muted small">None added.</div>}
+      <h4 className="mt16 mb8">Documents</h4>{s.documents.length ? <ul className="small">{s.documents.map((x: any) => <li key={x.docType}>{x.docType}: {x.fileName} <span className="muted">({fmtDateTime(x.uploadedAt)})</span></li>)}</ul> : <div className="muted small">No documents uploaded.</div>}
+      <h4 className="mt16 mb8">Applications</h4>{s.applications.length ? <div className="tbl-wrap"><table className="tbl"><thead><tr><th>Opportunity</th><th>Company</th><th>Stage</th><th>Applied</th></tr></thead><tbody>
+        {s.applications.map((a: any) => <tr key={a.id}><td>{a.title}</td><td>{a.company}</td><td>{a.outcome === 'rejected' ? <Badge tone="red">Not selected</Badge> : a.currentStage === 5 ? <Badge tone="green">Selected</Badge> : <Badge tone="blue">{STAGES[a.currentStage]}</Badge>}</td><td className="small">{fmtDateTime(a.appliedAt)}</td></tr>)}</tbody></table></div> : <div className="muted small">No applications yet.</div>}</>}
+  </Modal>;
+}
+
 function Companies({ api }: { api: Api }) {
   const d = useLoad(() => api.get('/api/v1/admin/companies'), []);
   return <><PageH title="Company master" sub="One record per company. Engagements are independent per department and stay private." />

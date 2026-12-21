@@ -14,7 +14,7 @@ const scan = async (page: Page, label: string) => {
 test('Admin Console has no automated WCAG A or AA violations on any screen', async ({ page }) => {
   await signIn(page, ADMIN, 'somya.sharma'); const all: string[] = [];
   all.push(...await scan(page, 'admin sign-in done'));
-  for (const name of ['Overview', 'Notifications', 'Leads', 'Opportunities', 'Reports', 'Company master', 'Users', 'Teams and hierarchy', 'Departments and courses', 'Roles and permissions', 'Settings', 'Audit log']) {
+  for (const name of ['Overview', 'Notifications', 'Leads', 'Opportunities', 'Reports', 'Students', 'Company master', 'Users', 'Teams and hierarchy', 'Departments and courses', 'Roles and permissions', 'Settings', 'Audit log']) {
     const b = page.getByRole('button', { name, exact: true }); if (!(await b.count())) continue;
     await b.click(); all.push(...await scan(page, `admin ${name}`));
   }
