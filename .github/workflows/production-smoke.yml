@@ -1,0 +1,25 @@
+# Read-only smoke checks against the deployed services. Manual only. Creates nothing and signs in as nobody.
+# Needs three repository or environment variables (not secrets, they are public URLs): API_BASE_URL, STUDENT_PORTAL_URL, ADMIN_CONSOLE_URL.
+name: production-smoke
+on:
+  workflow_dispatch:
+    inputs:
+      api: { description: 'API base URL (leave empty to use the API_BASE_URL variable)', required: false }
+      student: { description: 'Student Portal URL (empty: STUDENT_PORTAL_URL variable)', required: false }
+      admin: { description: 'Admin Console URL (empty: ADMIN_CONSOLE_URL variable)', required: false }
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run smoke checks
+        env:
+          API: ${{ inputs.api || vars.API_BASE_URL }}
+          STUDENT: ${{ inputs.student || vars.STUDENT_PORTAL_URL }}
+          ADMIN: ${{ inputs.admin || vars.ADMIN_CONSOLE_URL }}
+        run: node scripts/prod-smoke.mjs --api "$API" --student "$STUDENT" --admin "$ADMIN"

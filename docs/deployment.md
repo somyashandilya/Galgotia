@@ -2,6 +2,8 @@
 
 Status on 21 Dec 2026: nothing below has been run against a hosted service. Every step marked BLOCKED needs access that is not available to the build environment. This file lists what to do and what each step needs; it does not claim that any hosted service works.
 
+See `docs/access-checklist.md` for the exact secrets, where each is set and the steps that need you, and `docs/decisions.md` for the two open business decisions (university sign-in and student data). `pnpm load` runs the local load test and `scripts/prod-smoke.mjs` the read-only post-deployment checks.
+
 ## What runs where
 
 | Part | Host | Config in the repository | State |

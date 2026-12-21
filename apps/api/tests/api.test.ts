@@ -327,3 +327,25 @@ describe('student administration and CSV exports', () => {
   });
 });
 
+describe('concurrent writes', () => {
+  it('ten simultaneous applications by one student create exactly one application', async () => {
+    let who = '', opp: any;
+    for (const c of ['vikram.chauhan', 'sneha.reddy', 'aditya.singh', 'pooja.yadav', 'arjun.malhotra', 'neha.gupta']) { opp = (await call(c, 'GET', '/api/v1/student/dashboard')).body.eligibleOpportunities?.[0]; if (opp) { who = c; break; } }
+    expect(opp, 'seed should leave some student with an eligible, unapplied opportunity').toBeTruthy();
+    const results = await Promise.all(Array.from({ length: 10 }, () => call(who, 'POST', `/api/v1/student/opportunities/${opp.id}/apply`, {})));
+    expect(results.filter((r) => r.status < 300)).toHaveLength(1);
+    expect(results.filter((r) => r.status >= 300).every((r) => r.status === 409)).toBe(true);
+    const n = (await pool.query(`select count(*)::int n from app.applications a join app.students s on s.id = a.student_id where s.email = $1 and a.opportunity_id = $2`, [`${who}@placement-test.example`, opp.id])).rows[0].n;
+    expect(n).toBe(1);
+  });
+  it('simultaneous approvals of one lead by the Team Lead and the Super Admin record a single decision', async () => {
+    const lead = (await pool.query(`select e.id from app.engagements e where e.approval = 'pending_approval' limit 1`)).rows[0];
+    expect(lead, 'seed should hold a lead awaiting approval').toBeTruthy();
+    const rs = await Promise.all([call('team.lead.1', 'POST', `/api/v1/engagements/${lead.id}/approve`), call('team.lead.2', 'POST', `/api/v1/engagements/${lead.id}/approve`), call('somya.sharma', 'POST', `/api/v1/engagements/${lead.id}/approve`), call('team.lead.1', 'POST', `/api/v1/engagements/${lead.id}/approve`)]);
+    expect(rs.filter((r) => r.status < 300).length).toBeGreaterThanOrEqual(1);
+    expect(rs.every((r) => [200, 201, 204, 404, 409].includes(r.status)), JSON.stringify(rs.map((r) => r.status))).toBe(true);
+    const n = (await pool.query(`select count(*)::int n from app.audit_events where action = 'lead.approve' and target_id = $1`, [lead.id])).rows[0].n;
+    expect(n).toBe(1);
+  });
+});
+

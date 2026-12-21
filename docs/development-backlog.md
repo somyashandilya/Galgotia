@@ -26,6 +26,7 @@ Proposed merge order (verified 21 Dec 2026 by merging all 12 branches in this or
 | 17 | #17 | Schema audit: 13 missing foreign key indexes (migration 0018) and a schema hygiene test | #16 branch |
 | 18 | #18 | Deployment guide and readiness list (documentation only) | #17 branch |
 | 19 | #19 | Drive round CSV export (attendance and results), migration 0019 | #18 branch |
+| 20 | #20 | Combined Slack, Admin Console and Student Portal browser test; load test; concurrency tests; access checklist; decisions; production smoke checks | #19 branch |
 
 After #11 and #12 are merged, `package.json` needs a trivial conflict resolution (both add entries next to the entries from #8). PRs based on another PR branch are retargeted to `main` when their base merges. Later work is stacked on `integration/stack` and will be rebased onto `main` once the above are merged.
 
@@ -53,6 +54,10 @@ After #11 and #12 are merged, `package.json` needs a trivial conflict resolution
 12. Schema audit (item A): DONE in PR #17. Every table already had a primary key and row-level security. 13 foreign keys used in joins, filters, RLS predicates or cascades had no index; migration 0018 adds them (additive, `if not exists`). `packages/db/tests/indexes.test.ts` keeps this from regressing. Audit-actor columns are deliberately not indexed.
 
 13. Deployment guide and readiness list: DONE in `docs/deployment.md` (steps, required secrets by name, exact hosts, verified and unverified areas, known gaps). Nothing in it has been run against a hosted service.
+
+14. Combined lifecycle test: DONE in PR #20 (`e2e/combined.spec.ts`). One run, one API and database: a lead created in Slack is approved in the Admin Console and seen as approved in Slack; a student applies in the Student Portal and the applicants appear in Slack and the Admin Console; rounds, attendance, results and final selection run in Slack appear in the Student Portal (rounds, Selected, notifications) and the Admin Console. Slack is the local simulator, so delivery by Slack itself is not covered.
+15. Load test: DONE in PR #20 (`pnpm load`, `scripts/load-test.mjs`). Local PostgreSQL, 3,014 students, 250 simulated students plus 5 staff at a human pace for 45 s: 11,377 requests, 246 per second, 0 failures, worst 95th percentile 57 ms. Limits: lead and opportunity tables are seed-sized, only reads are load tested, and the API and database shared one machine. Concurrent writes are covered by tests (ten parallel applications create one; four parallel approvals record one decision). The API's own per-user rate limit (120 a minute) held.
+16. Access checklist and business decisions: prepared in `docs/access-checklist.md` and `docs/decisions.md`. Production smoke checks: `scripts/prod-smoke.mjs` and the manual `production-smoke.yml` workflow, tested locally against a development API for the API-side checks only. The page and header checks against Vercel have not been run.
 
 ## Blocked (needs credentials or access; none of these is verified live)
 | Item | Needs |

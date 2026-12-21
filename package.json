@@ -18,6 +18,7 @@
     "openapi": "tsx apps/api/src/openapi-cli.ts docs/openapi.json",
     "slack:sim": "tsx apps/slack-app/src/simulate.ts",
     "dev:all": "node scripts/dev-all.mjs",
+    "load": "node scripts/load-test.mjs",
     "dev:worker": "SLACK_SINK=file tsx apps/worker/src/main.ts"
   },
   "devDependencies": {

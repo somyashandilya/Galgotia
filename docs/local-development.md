@@ -26,3 +26,7 @@ Storage uses the local signed-URL driver (`STORAGE_DRIVER=local`).
 ## What these do not prove
 
 The simulator and the file sink check our logic, not Slack's behaviour: message formatting limits, rate limits, signature verification, Socket Mode connectivity and real user identity are only verified in the Galgotias workspace once the Slack credentials are available.
+
+## Load test
+
+`pnpm load` simulates people using the apps against a **local** API (it refuses any other address). Start the API on a scratch database with `AUTH_DEV_LOGIN=true`, then for example `LOAD_API=http://127.0.0.1:8790 node scripts/load-test.mjs --students 3000 --users 250 --seconds 45`. `--students` imports synthetic students first so each simulated student has their own sign-in; without it, students share sign-ins and hit the per-user rate limit (120 requests a minute), which is by design. It exits non-zero on any failed request or if the 95th percentile exceeds `--p95` (default 500 ms).
