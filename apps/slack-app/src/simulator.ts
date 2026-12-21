@@ -20,7 +20,7 @@ export function render(view: View): string {
     else if (b.type === 'context') out.push((b.elements ?? []).map((e: any) => plain(e.text ?? e)).join(' '));
     else if (b.type === 'divider') out.push('---');
     else if (b.type === 'actions') out.push((b.elements ?? []).map((e: any) => `[${plain(e.text)}] (${e.action_id}${e.value ? ` ${e.value}` : ''})`).join('  '));
-    else if (b.type === 'input') out.push(`${plain(b.label)}${b.optional ? '' : ' *'}: <${b.block_id}> ${b.element?.type ?? ''}${b.element?.initial_value ? ` = ${b.element.initial_value}` : ''}`);
+    else if (b.type === 'input') out.push(`${plain(b.label)}${b.optional ? '' : ' *'}: <${b.block_id}> ${b.element?.type ?? ''}${b.element?.initial_value ? ` = ${b.element.initial_value}` : ''}${Array.isArray(b.element?.options) ? ` {${b.element.options.slice(0, 12).map((o: any) => plain(o.text)).join(' | ')}${b.element.options.length > 12 ? ' | …' : ''}}` : ''}`);
   }
   if (view.submit) out.push(`(submit: ${plain(view.submit)})`);
   return out.join('\n');
@@ -40,6 +40,9 @@ export class SlackSimulator {
   readonly calls: { method: string; arg: any }[] = [];
   /** The modal each member currently has open, and the Home tab last published. */
   readonly modal = new Map<string, View | undefined>();
+  /** Slack keeps a stack of modals per member: push adds one, closing or submitting the top one reveals the one below. */
+  private readonly stacks = new Map<string, View[]>();
+  private sync(user: string) { this.modal.set(user, this.stacks.get(user)?.at(-1)); }
   readonly home = new Map<string, View>();
   private n = 0;
 
@@ -59,9 +62,9 @@ export class SlackSimulator {
       users: { info: async ({ user }: any) => ({ user: { is_bot: false, profile: { email: this.members[user] ?? 'nobody@elsewhere.example' } } }) },
       views: {
         publish: rec('publish', (a) => this.home.set(a.user_id, a.view)),
-        open: rec('open', (a) => this.modal.set(this.byTrigger(a.trigger_id), { ...a.view, id: `V${++this.n}` })),
-        push: rec('push', (a) => this.modal.set(this.byTrigger(a.trigger_id), { ...a.view, id: `V${++this.n}` })),
-        update: rec('update', (a) => { for (const [u, m] of this.modal) if (m?.id === a.view_id) this.modal.set(u, { ...a.view, id: a.view_id }); }),
+        open: rec('open', (a) => { const u = this.byTrigger(a.trigger_id); this.stacks.set(u, [{ ...a.view, id: `V${++this.n}` }]); this.sync(u); }),
+        push: rec('push', (a) => { const u = this.byTrigger(a.trigger_id); this.stacks.set(u, [...(this.stacks.get(u) ?? []), { ...a.view, id: `V${++this.n}` }]); this.sync(u); }),
+        update: rec('update', (a) => { for (const [u, st] of this.stacks) { const i = st.findIndex((m) => m.id === a.view_id); if (i >= 0) { st[i] = { ...a.view, id: a.view_id }; this.sync(u); } } }),
       },
     };
   }
@@ -95,8 +98,8 @@ export class SlackSimulator {
     await this.handlers['view:' + m.callback_id]({ ack: async (x?: any) => acks.push(x), body: { user: { id: user }, trigger_id: this.trigger(user) }, client: this.client(), view });
     const r = acks[0];
     if (r?.response_action === 'errors') return { ok: false, errors: r.errors as Record<string, string>, screen: this.screen(user) };
-    if (r?.response_action === 'update') { this.modal.set(user, { ...r.view, id: m.id }); return { ok: true, screen: this.screen(user) }; }
-    this.modal.set(user, undefined);
+    if (r?.response_action === 'update') { const st = this.stacks.get(user)!; st[st.length - 1] = { ...r.view, id: m.id }; this.sync(user); return { ok: true, screen: this.screen(user) }; }
+    this.stacks.get(user)?.pop(); this.sync(user);
     return { ok: true, screen: this.screen(user) };
   }
 
@@ -109,7 +112,7 @@ export class SlackSimulator {
       for (const b of m.blocks) if (b.type === 'input') state[b.block_id] = { v: toState(b, b.element?.initial_value ?? b.element?.initial_date ?? b.element?.initial_option?.value ?? null) };
       await h({ ack: async () => undefined, body: { user: { id: user } }, client: this.client(), view: { ...m, state: { values: state }, private_metadata: m.private_metadata ?? '' }, logger: console });
     }
-    this.modal.set(user, undefined);
+    this.stacks.get(user)?.pop(); this.sync(user);
   }
 
   async command(user: string, text: string) {

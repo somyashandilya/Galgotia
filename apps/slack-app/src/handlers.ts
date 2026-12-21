@@ -24,14 +24,16 @@ export function makeIdentity(api: PlacementApi, now: () => number = Date.now) {
 
 export async function loadHome(a: Acting): Promise<V.HomeData> {
   const me = await a.api.get<V.Me>('/api/v1/me'); const p = me.permissions;
-  const [mine, approvals, conv, review, drafts] = await Promise.all([
+  const [mine, approvals, conv, review, drafts, returned, live] = await Promise.all([
     a.api.get<{ items: V.LeadRow[] }>('/api/v1/engagements?limit=30'),
     p.approveLead ? a.api.get<{ items: V.LeadRow[] }>('/api/v1/engagements/queues/pending-approval') : Promise.resolve({ items: [] as V.LeadRow[] }),
     p.convertLead ? a.api.get<{ requested: V.LeadRow[]; confirmed: V.LeadRow[] }>('/api/v1/engagements/queues/conversions') : Promise.resolve({ requested: [], confirmed: [] }),
     p.reviewOpportunity ? a.api.get<{ items: V.OppRow[] }>('/api/v1/opportunities?status=pending_review') : Promise.resolve({ items: [] as V.OppRow[] }),
     p.convertLead ? a.api.get<{ items: V.OppRow[] }>('/api/v1/opportunities?status=draft') : Promise.resolve({ items: [] as V.OppRow[] }),
+    p.convertLead ? a.api.get<{ items: V.OppRow[] }>('/api/v1/opportunities?status=returned') : Promise.resolve({ items: [] as V.OppRow[] }),
+    a.api.get<{ items: V.OppRow[] }>('/api/v1/opportunities?status=published'),
   ]);
-  return { me, mine: mine.items, approvals: approvals.items, conversions: conv, review: review.items, drafts: drafts.items };
+  return { me, mine: mine.items, approvals: approvals.items, conversions: conv, review: review.items, drafts: [...returned.items, ...drafts.items], live: live.items };
 }
 
 export function registerHandlers(app: App, deps: Deps) {
@@ -93,6 +95,24 @@ export function registerHandlers(app: App, deps: Deps) {
       const meta = JSON.parse(body.view?.private_metadata || '{}'); if (meta.oppId && body.view?.id) await client.views.update({ view_id: body.view.id, view: await applicants(a, meta.oppId) });
     });
   }
+  // ----- placement drive rounds: schedule, open, attendance, results, complete, final selection. Permissions are enforced by the API.
+  const roundsData = (a: Acting, oppId: string) => a.api.get<V.Rounds>(`/api/v1/opportunities/${oppId}/rounds`);
+  const roundsScreen = async (a: Acting, oppId: string) => {
+    const [o, r, me] = await Promise.all([a.api.get(`/api/v1/opportunities/${oppId}`), roundsData(a, oppId), a.api.get<V.Me>('/api/v1/me')]);
+    return V.roundsView(oppId, `${o.company}: ${o.title}`, r, me.role !== 'manager');
+  };
+  const refreshRounds = async (a: Acting, client: any, viewId: string | undefined, oppId: string) => { if (viewId) await client.views.update({ view_id: viewId, view: await roundsScreen(a, oppId) }); };
+  const metaOf = (body: any) => JSON.parse(body.view?.private_metadata || '{}') as { oppId?: string };
+  const roundOf = async (a: Acting, oppId: string, roundId: string) => { const r = (await roundsData(a, oppId)).rounds.find((x) => x.id === roundId); if (!r) throw new SlackApiError(404, 'NOT_FOUND'); return r; };
+  action('opp_rounds', async ({ a, value }) => ({ view: await roundsScreen(a, value) }));
+  for (const [id, what] of [['round_open', 'open'], ['round_complete', 'complete']] as const) {
+    action(id, async ({ a, body, client, value }) => { await a.api.post(`/api/v1/rounds/${value}/${what}`, {}); await refreshRounds(a, client, body.view?.id, metaOf(body).oppId ?? ''); });
+  }
+  action('round_add', async ({ body, value }) => ({ view: V.roundFormView(value, body.view?.id) }));
+  action('round_edit', async ({ a, body, value }) => { const oppId = metaOf(body).oppId ?? ''; return { view: V.roundFormView(oppId, body.view?.id, await roundOf(a, oppId, value)) }; });
+  action('round_attendance', async ({ a, body, value }) => { const oppId = metaOf(body).oppId ?? ''; return { view: V.attendanceView(await roundOf(a, oppId, value), oppId, body.view?.id) }; });
+  action('round_results', async ({ a, body, value }) => { const oppId = metaOf(body).oppId ?? ''; return { view: V.resultsView(await roundOf(a, oppId, value), oppId, body.view?.id) }; });
+  action('round_finalize', async ({ a, body, value }) => { const rs = (await roundsData(a, value)).rounds; return { view: V.finalizeView(value, rs[rs.length - 1], body.view?.id) }; });
   action('opp_open', async ({ a, value }) => ({ view: await openOpp(a, value) }));
   action('opp_edit', async ({ a, value }) => { const [o, lk] = await Promise.all([a.api.get('/api/v1/opportunities/' + value), a.api.get('/api/v1/lookups')]); return { view: V.oppStepView(o, lk, 1) }; });
 
@@ -198,6 +218,28 @@ export function registerHandlers(app: App, deps: Deps) {
     await a.api.post(`/api/v1/engagements/${meta.id}/outcomes`, { text, recordedOn: values.date?.v?.selected_date ?? undefined });
   });
   submit('lead_note_modal', async ({ a, values, meta }) => { await a.api.post(`/api/v1/engagements/${meta.id}/notes`, { body: String(values.body.v.value ?? '').trim() }); });
+  const picked = (values: any, id: string): string[] => (values[id]?.v?.selected_options ?? []).map((o: any) => String(o.value));
+  submit('round_form_modal', async ({ a, values, meta, client }): Promise<Record<string, string> | void> => {
+    const name = String(values.name.v.value ?? '').trim(); if (!name) return { name: 'Enter a round name.' };
+    const sch = V.parseRoundSchedule(values.date?.v?.selected_date, values.time?.v?.selected_time); if (sch.error) return { date: sch.error };
+    const body = { name, kind: values.kind.v.selected_option?.value ?? 'other', scheduledAt: sch.at, venue: String(values.venue?.v?.value ?? '').trim() || null };
+    if (meta.roundId) await a.api.put(`/api/v1/rounds/${meta.roundId}`, body); else await a.api.post(`/api/v1/opportunities/${meta.oppId}/rounds`, body);
+    await refreshRounds(a, client, meta.parentViewId, meta.oppId);
+  });
+  submit('round_attendance_modal', async ({ a, values, meta, client }) => {
+    const here = new Set(picked(values, 'present')); const round = await roundOf(a, meta.oppId, meta.roundId);
+    await a.api.post(`/api/v1/rounds/${meta.roundId}/attendance`, { entries: round.participants.map((p) => ({ applicationId: p.applicationId, attended: here.has(p.applicationId) })) });
+    await refreshRounds(a, client, meta.parentViewId, meta.oppId);
+  });
+  submit('round_results_modal', async ({ a, values, meta, client }) => {
+    const passed = new Set(picked(values, 'passed')); const present: string[] = meta.present ?? [];
+    await a.api.post(`/api/v1/rounds/${meta.roundId}/results`, { entries: present.map((id) => ({ applicationId: id, result: passed.has(id) ? 'passed' : 'failed' })) });
+    await refreshRounds(a, client, meta.parentViewId, meta.oppId);
+  });
+  submit('round_finalize_modal', async ({ a, values, meta, client }) => {
+    await a.api.post(`/api/v1/opportunities/${meta.oppId}/finalize`, { applicationIds: picked(values, 'selected') });
+    await refreshRounds(a, client, meta.parentViewId, meta.oppId);
+  });
   submit('opp_return_modal', async ({ a, values, meta }) => {
     const note = String(values.note.v.value ?? '').trim(); if (!note) return { note: 'A note is required.' };
     await a.api.post(`/api/v1/opportunities/${meta.id}/review`, { action: 'return', note });

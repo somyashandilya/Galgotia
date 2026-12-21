@@ -17,7 +17,7 @@ export const modal = (callback_id: string, title: string, blocks: Block[], submi
 // ------------------------------------------------------------------ Home
 export type LeadRow = { id: string; code: string; company: string; department: string; owner: string; approval: string; status: string; conversion: string };
 export type OppRow = { id: string; code: string; company: string; title: string; status: string; deadline: string | null };
-export type HomeData = { me: Me; mine: LeadRow[]; approvals: LeadRow[]; conversions: { requested: LeadRow[]; confirmed: LeadRow[] }; review: OppRow[]; drafts: OppRow[] };
+export type HomeData = { me: Me; mine: LeadRow[]; approvals: LeadRow[]; conversions: { requested: LeadRow[]; confirmed: LeadRow[] }; review: OppRow[]; drafts: OppRow[]; live?: OppRow[] };
 
 const leadLine = (l: LeadRow, withOwner = false) => `*${l.company}* · ${l.department}  \`${l.code}\`\n${APPROVAL[l.approval]} · ${STATUS[l.status]}${l.conversion === 'requested' ? ' · conversion requested' : ''}${withOwner ? ` · owner ${l.owner}` : ''}`;
 
@@ -42,8 +42,13 @@ export function homeView(d: HomeData) {
     for (const o of d.review.slice(0, 10)) b.push(md(`*${o.company}* · ${o.title}  \`${o.code}\`\nCloses ${fmtDate(o.deadline)}`), { type: 'actions', elements: [btn('Open', 'opp_open', o.id), btn('Approve and publish', 'opp_approve', o.id, 'primary'), btn('Return', 'opp_return', o.id)] });
   }
   if (p.convertLead && d.drafts.length) {
-    b.push({ type: 'divider' }, md(`*Draft opportunities* (${d.drafts.length})`));
+    b.push({ type: 'divider' }, md(`*Draft and returned opportunities* (${d.drafts.length})`));
     for (const o of d.drafts.slice(0, 8)) b.push(md(`*${o.company}* · ${o.title || 'Untitled'}  \`${o.code}\`\n${OPP[o.status]}`), { type: 'actions', elements: [btn('Open', 'opp_open', o.id)] });
+  }
+  if (d.live?.length) {
+    b.push({ type: 'divider' }, md(`*Published opportunities* (${d.live.length})`));
+    for (const o of d.live.slice(0, 8)) b.push(md(`*${o.company}* · ${o.title}  \`${o.code}\`\nCloses ${fmtDate(o.deadline)}`), { type: 'actions', elements: [btn('Applications', 'opp_applicants', o.id), btn('Drive rounds', 'opp_rounds', o.id), btn('Open', 'opp_open', o.id)] });
+    if (d.live.length > 8) b.push(ctx(`Showing 8 of ${d.live.length}. Use \`/placement search\` or the Admin Console for the rest.`));
   }
   b.push({ type: 'divider' }, md(`*${p.viewManagement || d.me.role === 'teamlead' ? 'Leads in your scope' : 'My leads'}* (${d.mine.length})`));
   if (!d.mine.length) b.push(ctx(p.createLead ? 'No leads yet. Use Create lead to register a company.' : 'No leads in your scope.'));
@@ -142,7 +147,7 @@ export function oppDetailView(o: any, me: Me) {
   const acts: Block[] = [];
   if (p.convertLead && ['draft', 'returned'].includes(o.status)) acts.push(btn('Edit details', 'opp_edit', o.id), btn('Submit for review', 'opp_submit', o.id, 'primary'));
   if (p.reviewOpportunity && o.status === 'pending_review') acts.push(btn('Approve and publish', 'opp_approve', o.id, 'primary'), btn('Return', 'opp_return', o.id));
-  if (o.status === 'published') acts.push(btn('Applications', 'opp_applicants', o.id));
+  if (o.status === 'published') acts.push(btn('Applications', 'opp_applicants', o.id), btn('Drive rounds', 'opp_rounds', o.id));
   if (acts.length) b.push({ type: 'actions', elements: acts });
   return modal('opp_detail_modal', o.code, b, null);
 }
@@ -216,4 +221,92 @@ export function searchText(q: string, r: { engagements: any[]; opportunities: an
   const lines = [...r.engagements.slice(0, 10).map((l) => `Lead · *${l.company}* ${l.department} \`${l.code}\` · ${APPROVAL[l.approval]}, ${STATUS[l.status]} · ${l.owner}`),
     ...r.opportunities.slice(0, 10).map((o) => `Opportunity · *${o.company}* ${o.title || 'Untitled'} \`${o.code}\` · ${OPP[o.status]}`)];
   return lines.length ? `Results for "${q}":\n${lines.join('\n')}` : `No results for "${q}".`;
+}
+
+// ------------------------------------------------------------------ Drive rounds
+export type RoundParticipant = { applicationId: string; studentName: string; universityId: string; attended: boolean | null; result: 'pending' | 'passed' | 'failed' };
+export type Round = { id: string; seq: number; name: string; kind: string; scheduledAt: string | null; venue: string | null; status: 'planned' | 'open' | 'completed'; participants: RoundParticipant[] };
+export type Rounds = { finalized: boolean; rounds: Round[] };
+const ROUND_KIND: Record<string, string> = { aptitude: 'Aptitude', group_discussion: 'Group discussion', technical: 'Technical', hr: 'HR', other: 'Other' };
+const ROUND_STATUS: Record<string, string> = { planned: 'Planned', open: 'Open', completed: 'Completed' };
+/** Slack's multi-select holds at most 100 options. Larger groups are handled in the Admin Console. */
+export const ROUND_PICK_LIMIT = 100;
+const fmtWhen = (s: string | null) => {
+  if (!s) return 'not scheduled';
+  const d = new Date(s); if (Number.isNaN(d.getTime())) return 'not scheduled';
+  const time = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+  return `${fmtDate(s)} ${time}`;
+};
+const person = (p: RoundParticipant) => opt(`${p.studentName} (${p.universityId})`, p.applicationId);
+
+export function roundsView(oppId: string, title: string, data: Rounds, canRun: boolean) {
+  const rs = data.rounds;
+  const b: Block[] = [md(`*${title}*\n${rs.length} round${rs.length === 1 ? '' : 's'}${data.finalized ? ' · final selection recorded' : ''}`)];
+  if (!rs.length) b.push(ctx(canRun ? 'No rounds yet. Add the first round. Applicants who are still active join round 1 when it opens.' : 'No rounds have been set up for this drive.'));
+  for (const r of rs) {
+    const present = r.participants.filter((p) => p.attended === true).length, passed = r.participants.filter((p) => p.result === 'passed').length, failed = r.participants.filter((p) => p.result === 'failed').length;
+    b.push(md(`*Round ${r.seq}: ${r.name}* · ${ROUND_KIND[r.kind] ?? r.kind} · ${ROUND_STATUS[r.status]}\n${fmtWhen(r.scheduledAt)}${r.venue ? ` · ${r.venue}` : ''}`));
+    if (r.participants.length) b.push(ctx(`${r.participants.length} students · ${present} present · ${passed} cleared · ${failed} not cleared`));
+    if (canRun && !data.finalized) {
+      const e: Block[] = [];
+      if (r.status === 'planned') e.push(btn('Edit', 'round_edit', r.id), btn('Open round', 'round_open', r.id, 'primary'));
+      if (r.status === 'open') e.push(btn('Attendance', 'round_attendance', r.id), btn('Results', 'round_results', r.id), btn('Complete round', 'round_complete', r.id, 'primary'));
+      if (e.length) b.push({ type: 'actions', elements: e });
+    }
+  }
+  if (canRun && !data.finalized) {
+    const e: Block[] = [btn('Add round', 'round_add', oppId)];
+    if (rs.length && rs.every((r) => r.status === 'completed')) e.push(btn('Final selection', 'round_finalize', oppId, 'primary'));
+    b.push({ type: 'actions', elements: e });
+  }
+  return modal('rounds_modal', 'Drive rounds', b, null, { oppId, title });
+}
+
+export const ROUND_KINDS = Object.entries(ROUND_KIND).map(([v, t]) => opt(t, v));
+export function roundFormView(oppId: string, parentViewId: string | undefined, round?: Round) {
+  const when = round?.scheduledAt ? new Date(round.scheduledAt) : null;
+  const ist = when ? new Date(when.getTime() + 330 * 60_000).toISOString() : '';
+  return modal('round_form_modal', round ? 'Edit round' : 'Add round', [
+    input('name', 'Round name', { ...text('For example, Online aptitude test'), ...(round ? { initial_value: round.name } : {}) }, false),
+    input('kind', 'Type', { type: 'static_select', options: ROUND_KINDS, initial_option: ROUND_KINDS.find((o) => o.value === (round?.kind ?? 'aptitude')) }, false),
+    input('date', 'Date', { type: 'datepicker', ...(ist ? { initial_date: ist.slice(0, 10) } : {}) }),
+    input('time', 'Time (India time)', { type: 'timepicker', ...(ist ? { initial_time: ist.slice(11, 16) } : {}) }),
+    input('venue', 'Venue or meeting link', { ...text(), ...(round?.venue ? { initial_value: round.venue } : {}) }),
+  ], round ? 'Save' : 'Add round', { oppId, roundId: round?.id, parentViewId });
+}
+/** Date and time pickers to an ISO instant in India time, or null when neither is given. A time without a date is an error. */
+export function parseRoundSchedule(date?: string | null, time?: string | null): { at: string | null; error?: string } {
+  if (!date && !time) return { at: null };
+  if (!date) return { at: null, error: 'Choose a date as well as a time.' };
+  return { at: `${date}T${time || '09:00'}:00+05:30` };
+}
+
+export function attendanceView(round: Round, oppId: string, parentViewId: string | undefined) {
+  if (round.participants.length > ROUND_PICK_LIMIT) return messageView('Too many students', `This round has ${round.participants.length} students. Record attendance for groups above ${ROUND_PICK_LIMIT} in the Admin Console.`);
+  const sel = round.participants.filter((p) => p.attended === true).map(person);
+  return modal('round_attendance_modal', `Attendance: round ${round.seq}`, [
+    md(`*${round.name}*\nSelect everyone who attended. Students you leave out are recorded as absent and are not shortlisted for the next round.`),
+    input('present', 'Present', { type: 'multi_static_select', options: round.participants.map(person), ...(sel.length ? { initial_options: sel } : {}), placeholder: { type: 'plain_text', text: 'Select students' } }),
+  ], 'Save attendance', { oppId, roundId: round.id, parentViewId });
+}
+
+export function resultsView(round: Round, oppId: string, parentViewId: string | undefined) {
+  const present = round.participants.filter((p) => p.attended === true);
+  if (!present.length) return messageView('Record attendance first', 'Results can only be recorded for students marked present. Record attendance for this round first.');
+  if (present.length > ROUND_PICK_LIMIT) return messageView('Too many students', `${present.length} students are present. Record results for groups above ${ROUND_PICK_LIMIT} in the Admin Console.`);
+  const sel = present.filter((p) => p.result === 'passed').map(person);
+  return modal('round_results_modal', `Results: round ${round.seq}`, [
+    md(`*${round.name}*\nSelect the students who cleared this round. Every other student who attended is recorded as not cleared and is marked not selected.`),
+    input('passed', 'Cleared the round', { type: 'multi_static_select', options: present.map(person), ...(sel.length ? { initial_options: sel } : {}), placeholder: { type: 'plain_text', text: 'Select students' } }),
+  ], 'Save results', { oppId, roundId: round.id, parentViewId, present: present.map((p) => p.applicationId) });
+}
+
+export function finalizeView(oppId: string, last: Round, parentViewId: string | undefined) {
+  const finalists = last.participants.filter((p) => p.result === 'passed');
+  if (!finalists.length) return messageView('No finalists', 'Nobody cleared the last round, so nobody can be selected. Everyone in this drive stays not selected.');
+  if (finalists.length > ROUND_PICK_LIMIT) return messageView('Too many finalists', `${finalists.length} students cleared the last round. Record the final selection for groups above ${ROUND_PICK_LIMIT} in the Admin Console.`);
+  return modal('round_finalize_modal', 'Final selection', [
+    md(`*Last round: ${last.name}*\nChoose who is selected from those who cleared it. Everyone else in this drive is marked not selected. This cannot be undone.`),
+    input('selected', 'Selected students', { type: 'multi_static_select', options: finalists.map(person), initial_options: finalists.map(person), placeholder: { type: 'plain_text', text: 'Select students' } }, false),
+  ], 'Record selection', { oppId, parentViewId });
 }

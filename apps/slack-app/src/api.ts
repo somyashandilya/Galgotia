@@ -45,10 +45,19 @@ const MESSAGES: Record<string, string> = {
   VERSION_CONFLICT: 'Someone else changed this record. Open it again and retry.', DUPLICATE_ENGAGEMENT: 'This company already has an active lead for that department.',
   INVALID_TRANSITION: 'That action is not available in the current state.', NOT_READY_FOR_CONVERSION: 'This lead is not ready for conversion.',
   INCOMPLETE_OPPORTUNITY: 'The opportunity is incomplete.', VALIDATION_FAILED: 'Some details are not valid.', NO_TEAM_LEAD: 'Your team has no active Team Lead to approve this lead.',
+  RESULTS_PENDING: 'Some students who attended have no result yet. Record results for everyone who attended first.',
   RATE_LIMITED: 'Too many requests. Wait a minute and try again.', NOT_LINKED: 'Your Slack account is not linked to a placement staff account.',
+};
+const REASONS: Record<string, string> = {
+  drive_finalized: 'The final selection for this drive has already been recorded.', drive_finalized_or_missing: 'The final selection for this drive has already been recorded.',
+  no_participants: 'There are no students to run this round for yet.', not_planned: 'This round has already been opened.', not_published: 'The opportunity must be published first.',
+  previous_round_not_completed: 'Complete the previous round before opening this one.', round_completed: 'This round is already completed.', round_not_open: 'Open the round first.',
+  rounds_not_completed: 'Complete every round before the final selection.', drive_managers: 'Only the lead owner, the Team Lead or a Super Admin can run this drive.',
+  attendance_required: 'Only students marked present can be given a result.', must_have_cleared_last_round: 'Only students who cleared the last round can be selected.',
+  not_a_participant: 'That student is not part of this round.', not_a_participant_or_result_recorded: 'That student is not part of this round.',
 };
 export function friendly(e: unknown): string {
   if (!(e instanceof SlackApiError)) return 'Something went wrong. Please try again.';
-  const d = e.detail; const base = MESSAGES[e.code] ?? 'Something went wrong. Please try again.';
+  const d = e.detail; const base = (d?.reason && REASONS[d.reason]) || MESSAGES[e.code] || 'Something went wrong. Please try again.';
   return d?.missing ? `${base} Missing: ${d.missing.join(', ')}.` : base;
 }
