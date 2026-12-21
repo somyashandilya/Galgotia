@@ -185,6 +185,7 @@ function OppDetail({ id, me, api, onClose }: { id: string; me: Me; api: Api; onC
         <dt>Minimum CGPA</dt><dd>{c?.minCgpa}</dd><dt>Class 10 / 12</dt><dd>{c?.class10Min}% / {c?.class12Min}%</dd><dt>Backlogs</dt><dd>Active up to {c?.maxActiveBacklogs}, historical up to {c?.maxHistoricalBacklogs}</dd><dt>Graduation year</dt><dd>{c?.graduationYear}</dd>
         <dt>Skills</dt><dd>{(c?.requiredSkills ?? []).join(', ')}</dd><dt>Documents</dt><dd>{o.requiredDocuments.map((x: string) => DOC_LABEL[x]).join(', ')}</dd></dl>
       {o.status === 'published' && <Applicants id={id} api={api} />}
+      {o.status === 'published' && <Rounds id={id} me={me} api={api} />}
       <h4 className="mt16 mb8">Review trail</h4>{o.reviews.map((r: any, i: number) => <div className="small" key={i}>{fmtDateTime(r.at)} · {r.actor} · <b>{r.action}</b>{r.note ? `: ${r.note}` : ''}</div>)}
       <div className="row end mt16">
         {me.permissions.convertLead && ['draft', 'returned'].includes(o.status) && <><button className="btn" onClick={() => setEdit(true)}>Edit details</button><button className="btn primary" onClick={() => run(() => api.post(`/api/v1/opportunities/${id}/submit`), 'Submitted for review')}>Submit for review</button></>}
@@ -204,6 +205,49 @@ function Applicants({ id, api }: { id: string; api: Api }) {
       {d.data.items.map((a: any) => <tr key={a.id}><td>{a.studentName} <span className="muted xs">{a.universityId}</span></td><td>{a.course}</td><td>{a.cgpa}</td>
         <td>{a.outcome === 'rejected' ? <Badge tone="red">Not selected</Badge> : a.currentStage === 5 ? <Badge tone="green">Selected</Badge> : <Badge tone="blue">{STAGES[a.currentStage]}</Badge>}</td>
         <td style={{ textAlign: 'right' }}>{a.outcome === 'active' && a.currentStage < 5 && <div className="row"><button className="btn sm primary" onClick={() => move(a.id, 'advance')}>Move to {STAGES[a.currentStage + 1]}</button><button className="btn sm danger" onClick={() => move(a.id, 'reject')}>Not selected</button></div>}</td></tr>)}</tbody></table></div>}</>;
+}
+
+const ROUND_KINDS: [string, string][] = [['aptitude', 'Aptitude test'], ['group_discussion', 'Group discussion'], ['technical', 'Technical interview'], ['hr', 'HR interview'], ['other', 'Other']];
+const toLocalInput = (v?: string | null) => (v ? new Date(new Date(v).getTime() - new Date(v).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
+
+function Rounds({ id, me, api }: { id: string; me: Me; api: Api }) {
+  const t = useToast(); const [tick, setTick] = useState(0); const d = useLoad(() => api.get(`/api/v1/opportunities/${id}/rounds`), [id, tick]);
+  const [form, setForm] = useState<any>(null); const [sel, setSel] = useState<string[]>([]);
+  const can = me.role !== 'manager';
+  const run = async (fn: () => Promise<unknown>, msg: string) => { try { await fn(); t.ok(msg); setTick((x) => x + 1); } catch (e) { t.fail(e); } };
+  const save = async () => {
+    const body = { name: form.name, kind: form.kind, venue: form.venue || null, scheduledAt: form.scheduledAt ? new Date(form.scheduledAt).toISOString() : null };
+    await run(() => (form.id ? api.put(`/api/v1/rounds/${form.id}`, body) : api.post(`/api/v1/opportunities/${id}/rounds`, body)), form.id ? 'Round updated' : 'Round added'); setForm(null);
+  };
+  const rounds: any[] = d.data?.rounds ?? []; const last = rounds[rounds.length - 1]; const finalized = d.data?.finalized;
+  const canFinalize = can && !finalized && rounds.length > 0 && rounds.every((r) => r.status === 'completed');
+  const finalists = canFinalize ? last.participants.filter((p: any) => p.result === 'passed') : [];
+  return <><div className="row between mt16 mb8"><h4>Drive rounds</h4>{can && !finalized && <button className="btn sm" onClick={() => setForm({ name: '', kind: 'aptitude', venue: '', scheduledAt: '' })}>Add round</button>}</div>
+    {d.error ? <ErrorBox error={d.error} /> : !d.data ? <Loading /> : rounds.length === 0 ? <div className="muted small">No rounds set up yet.</div> :
+      rounds.map((r) => <div className="card mb12" key={r.id} data-testid={`round-${r.seq}`}>
+        <div className="row between"><div><span className="strong">Round {r.seq}: {r.name}</span> <Badge tone={r.status === 'completed' ? 'green' : r.status === 'open' ? 'blue' : 'gray'}>{r.status === 'planned' ? 'Planned' : r.status === 'open' ? 'Open' : 'Completed'}</Badge>
+          <div className="muted small">{r.scheduledAt ? fmtDateTime(r.scheduledAt) : 'Time to be announced'}{r.venue ? `, ${r.venue}` : ''}</div></div>
+          {can && !finalized && <div className="row">{r.status !== 'completed' && <button className="btn sm" onClick={() => setForm({ id: r.id, name: r.name, kind: r.kind, venue: r.venue ?? '', scheduledAt: toLocalInput(r.scheduledAt) })}>Edit round {r.seq}</button>}
+            {r.status === 'planned' && <button className="btn sm primary" onClick={() => run(() => api.post(`/api/v1/rounds/${r.id}/open`, {}), 'Round opened and students notified')}>Open round {r.seq}</button>}
+            {r.status === 'open' && <button className="btn sm primary" onClick={() => run(() => api.post(`/api/v1/rounds/${r.id}/complete`, {}), 'Round completed')}>Complete round {r.seq}</button>}</div>}</div>
+        {r.participants.length > 0 && <div className="tbl-wrap mt8"><table className="tbl"><thead><tr><th>Student</th><th>Attendance</th><th>Result</th></tr></thead><tbody>
+          {r.participants.map((p: any) => <tr key={p.applicationId}><td>{p.studentName} <span className="muted xs">{p.universityId}</span></td>
+            <td>{r.status === 'open' && can && p.result === 'pending' ? <div className="row"><button className={`btn sm ${p.attended === true ? 'primary' : ''}`} aria-label={`Mark ${p.studentName} present`} onClick={() => run(() => api.post(`/api/v1/rounds/${r.id}/attendance`, { entries: [{ applicationId: p.applicationId, attended: true }] }), 'Attendance saved')}>Present</button>
+              <button className={`btn sm ${p.attended === false ? 'primary' : ''}`} aria-label={`Mark ${p.studentName} absent`} onClick={() => run(() => api.post(`/api/v1/rounds/${r.id}/attendance`, { entries: [{ applicationId: p.applicationId, attended: false }] }), 'Attendance saved')}>Absent</button></div>
+              : p.attended === null ? <span className="muted">Not marked</span> : p.attended ? 'Present' : 'Absent'}</td>
+            <td>{r.status === 'open' && can && p.attended === true ? <div className="row"><button className={`btn sm ${p.result === 'passed' ? 'green' : ''}`} aria-label={`Pass ${p.studentName}`} onClick={() => run(() => api.post(`/api/v1/rounds/${r.id}/results`, { entries: [{ applicationId: p.applicationId, result: 'passed' }] }), 'Result saved')}>Pass</button>
+              <button className={`btn sm ${p.result === 'failed' ? 'red' : ''}`} aria-label={`Fail ${p.studentName}`} onClick={() => run(() => api.post(`/api/v1/rounds/${r.id}/results`, { entries: [{ applicationId: p.applicationId, result: 'failed' }] }), 'Result saved')}>Fail</button></div>
+              : <Badge tone={p.result === 'passed' ? 'green' : p.result === 'failed' ? 'red' : 'gray'}>{p.result === 'pending' ? 'Pending' : p.result === 'passed' ? 'Passed' : 'Not cleared'}</Badge>}</td></tr>)}</tbody></table></div>}</div>)}
+    {canFinalize && <div className="card"><div className="strong mb8">Final selection</div><div className="muted small mb8">Choose who is selected from those who cleared the last round. Everyone else in this drive is marked not selected.</div>
+      {finalists.map((p: any) => <label className="chk" key={p.applicationId}><input type="checkbox" checked={sel.includes(p.applicationId)} onChange={() => setSel((x) => (x.includes(p.applicationId) ? x.filter((i) => i !== p.applicationId) : [...x, p.applicationId]))} /> {p.studentName}</label>)}
+      {finalists.length === 0 && <div className="muted small">No one cleared the last round.</div>}
+      <button className="btn primary mt8" onClick={() => run(() => api.post(`/api/v1/opportunities/${id}/finalize`, { applicationIds: sel }), 'Final selection recorded')}>Confirm final selection</button></div>}
+    {finalized && <div className="alert info mt8">Final selection has been recorded for this drive.</div>}
+    {form && <Modal title={form.id ? 'Edit round' : 'Add round'} onClose={() => setForm(null)} footer={<><button className="btn" onClick={() => setForm(null)}>Cancel</button><button className="btn primary" disabled={!form.name.trim()} onClick={save}>Save</button></>}>
+      <div className="fgrid"><Field label="Round name"><input className="input" aria-label="Round name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+        <Field label="Type"><select className="select" aria-label="Round type" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>{ROUND_KINDS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+        <Field label="Date and time"><input className="input" type="datetime-local" aria-label="Round date and time" value={form.scheduledAt} onChange={(e) => setForm({ ...form, scheduledAt: e.target.value })} /></Field>
+        <Field label="Venue or link"><input className="input" aria-label="Round venue" value={form.venue} onChange={(e) => setForm({ ...form, venue: e.target.value })} /></Field></div></Modal>}</>;
 }
 
 function OppEdit({ o, api, onClose }: { o: any; api: Api; onClose(): void }) {
